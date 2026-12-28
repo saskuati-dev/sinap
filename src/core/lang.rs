@@ -237,7 +237,7 @@ mod tests {
 
     #[test]
     fn fills_the_values_in_order() {
-        assert_eq!(tf("{} de {}", &[&1, &4]), "1 de 4");
+        assert_eq!(tf("{} sem tradução {}", &[&1, &4]), "1 sem tradução 4");
         assert_eq!(pick("nunca", 9), "никогда");
         assert_eq!(pick("KuGou", 9), "KuGou");
     }

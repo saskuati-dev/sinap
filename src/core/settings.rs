@@ -544,13 +544,13 @@ mod tests {
         s.change(Item::Provider("apple"), 1).unwrap();
         s.change(Item::Destaque, -1).unwrap();
         s.change(Item::Fundo, -1).unwrap();
-        assert_eq!(s.now.value(Item::Fundo), "marrom");
+        assert_eq!(s.now.value(Item::Fundo), t("marrom"));
         let text = std::fs::read_to_string(&file).unwrap();
         assert_eq!(text.matches('#').count(), TEMPLATE.matches('#').count() + 2, "{text}");
         let (again, _) = Store::at(Some(file.clone()));
         assert_eq!(again.now, s.now);
-        assert_eq!((s.now.janela.opacidade, s.now.value(Item::Provider("apple"))), (0.7, "desligado".into()));
-        assert_eq!(s.now.value(Item::Destaque), "lilás");
+        assert_eq!((s.now.janela.opacidade, s.now.value(Item::Provider("apple"))), (0.7, t("desligado").into()));
+        assert_eq!(s.now.value(Item::Destaque), t("lilás"));
         assert!(!s.now.providers().contains(&"apple".to_string()));
 
         std::fs::write(&file, "[janela]\nopacidade = \"abc\"").unwrap();
