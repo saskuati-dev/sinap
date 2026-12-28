@@ -6,7 +6,7 @@
 use super::Failure;
 use super::backdrop::Backdrop;
 use super::panel::{Button, Cursor, Panel, Screen};
-use crate::core::app::App;
+use crate::core::app::{App, Order};
 use crate::core::lang::t;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering::Relaxed};
@@ -18,7 +18,7 @@ use windows::Win32::Foundation::{
 use windows::Win32::Graphics::Gdi::{
     AC_SRC_ALPHA, AC_SRC_OVER, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BLENDFUNCTION, CreateCompatibleDC,
     CreateDIBSection, DIB_RGB_COLORS, DeleteDC, DeleteObject, EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR,
-    MONITORINFO, MONITORINFOEXW, SelectObject,
+    MONITOR_DEFAULTTONEAREST, MONITORINFO, MONITORINFOEXW, MonitorFromWindow, SelectObject,
 };
 use windows::Win32::Media::{timeBeginPeriod, timeEndPeriod};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -28,8 +28,11 @@ use windows::Win32::UI::HiDpi::GetDpiForSystem;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent,
 };
+use windows::Win32::UI::Shell::{
+    NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW, Shell_NotifyIconW,
+};
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{BOOL, w};
+use windows::core::{BOOL, HSTRING, PCWSTR, w};
 
 /// Intervalo mínimo entre quadros.
 const FRAME: Duration = Duration::from_millis(15);
@@ -45,7 +48,80 @@ enum Input {
     Screens,
     /// Há uma imagem nova do que está atrás, ou a captura parou.
     Behind,
+    /// Escolha feita na bandeja.
+    Order(Order),
     Close,
+}
+
+/// Pede à thread da janela para pôr (1) ou tirar (0) o ícone da bandeja.
+const TRAY_SET: u32 = WM_APP + 1;
+/// O mouse fez algo no ícone.
+const TRAY_EVENT: u32 = WM_APP + 2;
+
+fn tray_icon(hwnd: HWND) -> NOTIFYICONDATAW {
+    let mut d = NOTIFYICONDATAW {
+        cbSize: size_of::<NOTIFYICONDATAW>() as u32,
+        hWnd: hwnd,
+        uID: 1,
+        uFlags: NIF_MESSAGE | NIF_ICON | NIF_TIP,
+        uCallbackMessage: TRAY_EVENT,
+        ..Default::default()
+    };
+    // SAFETY: 1 é o número do ícone em `verso.rc`.
+    unsafe {
+        if let Ok(m) = GetModuleHandleW(None) {
+            d.hIcon = LoadIconW(Some(m.into()), PCWSTR(1 as *const u16)).unwrap_or_default();
+        }
+    }
+    for (d, s) in d.szTip.iter_mut().zip("Verso".encode_utf16()) {
+        *d = s;
+    }
+    d
+}
+
+/// Menu do ícone; espera a escolha.
+fn tray_menu(hwnd: HWND) -> Option<Order> {
+    // SAFETY: chamado na thread dona da janela; o menu é desfeito no fim.
+    unsafe {
+        let menu = CreatePopupMenu().ok()?;
+        for (i, (o, label)) in Order::ALL.into_iter().enumerate() {
+            if o == Order::Quit {
+                let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
+            }
+            let _ = AppendMenuW(menu, MF_STRING, i + 1, &HSTRING::from(t(label)));
+        }
+        let mut at = POINT::default();
+        let _ = GetCursorPos(&mut at);
+        // Sem isto o menu não fecha ao clicar fora.
+        let _ = SetForegroundWindow(hwnd);
+        let picked = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY, at.x, at.y, None, hwnd, None);
+        let _ = DestroyMenu(menu);
+        Order::ALL.get((picked.0 as usize).checked_sub(1)?).map(|(o, _)| *o)
+    }
+}
+
+/// O programa em uso cobre um monitor inteiro? A área de trabalho não conta.
+fn covered(own: HWND) -> bool {
+    // SAFETY: só consultas; os buffers vivem durante as chamadas.
+    unsafe {
+        let w = GetForegroundWindow();
+        if w.is_invalid() || w == own || w == GetShellWindow() {
+            return false;
+        }
+        let mut class = [0u16; 32];
+        let n = GetClassNameW(w, &mut class) as usize;
+        if matches!(String::from_utf16_lossy(&class[..n]).as_str(), "WorkerW" | "Progman") {
+            return false;
+        }
+        let mut r = RECT::default();
+        let mut i = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        let m = MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST);
+        if GetWindowRect(w, &mut r).is_err() || !GetMonitorInfoW(m, &mut i).as_bool() {
+            return false;
+        }
+        let all = i.rcMonitor;
+        r.left <= all.left && r.top <= all.top && r.right >= all.right && r.bottom >= all.bottom
+    }
 }
 
 static INPUT: OnceLock<mpsc::UnboundedSender<Input>> = OnceLock::new();
@@ -97,6 +173,19 @@ extern "system" fn on_message(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
             // Também chega depois de soltar; aí já não há nada apertado.
             WM_CAPTURECHANGED => send(Input::Lost),
             WM_CLOSE => send(Input::Close),
+            TRAY_SET => {
+                let what = if wp.0 == 1 { NIM_ADD } else { NIM_DELETE };
+                let _ = Shell_NotifyIconW(what, &tray_icon(hwnd));
+            }
+            TRAY_EVENT => match lp.0 as u32 {
+                WM_LBUTTONUP => send(Input::Order(Order::ShowHide)),
+                WM_RBUTTONUP => {
+                    if let Some(o) = tray_menu(hwnd) {
+                        send(Input::Order(o));
+                    }
+                }
+                _ => {}
+            },
             WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
             WM_SETCURSOR => {
                 let id = match CURSOR.load(Relaxed) {
@@ -166,7 +255,7 @@ extern "system" fn add_monitor(m: HMONITOR, _: HDC, _: *mut RECT, out: LPARAM) -
         if GetMonitorInfoW(m, (&raw mut i).cast::<MONITORINFO>()).as_bool() {
             let name = String::from_utf16_lossy(&i.szDevice);
             let name = name.trim_end_matches('\0').trim_start_matches(r"\\.\").to_string();
-            (*(out.0 as *mut Vec<(String, RECT)>)).push((name, i.monitorInfo.rcWork));
+            (*(out.0 as *mut Vec<(String, RECT, RECT)>)).push((name, i.monitorInfo.rcWork, i.monitorInfo.rcMonitor));
         }
     }
     true.into()
@@ -174,12 +263,19 @@ extern "system" fn add_monitor(m: HMONITOR, _: HDC, _: *mut RECT, out: LPARAM) -
 
 /// Área útil (sem a barra de tarefas) de cada monitor, em pixels lógicos.
 fn screens(scale: f64) -> Vec<Screen> {
-    let mut list: Vec<(String, RECT)> = vec![];
+    let mut list: Vec<(String, RECT, RECT)> = vec![];
     // SAFETY: `list` vive mais que a chamada, que é síncrona.
     let _ = unsafe { EnumDisplayMonitors(None, None, Some(add_monitor), LPARAM(&raw mut list as isize)) };
     let v = |p: i32| (f64::from(p) / scale).round() as i32;
     list.into_iter()
-        .map(|(name, r)| Screen { name, x: v(r.left), y: v(r.top), w: v(r.right - r.left), h: v(r.bottom - r.top) })
+        .map(|(name, r, all)| Screen {
+            name,
+            x: v(r.left),
+            y: v(r.top),
+            w: v(r.right - r.left),
+            h: v(r.bottom - r.top),
+            whole: (v(all.left), v(all.top), v(all.right - all.left), v(all.bottom - all.top)),
+        })
         .collect()
 }
 
@@ -194,6 +290,9 @@ struct Window {
     behind: Behind,
     /// Já avisou que a janela sai dos prints.
     told: bool,
+    /// O ícone está na bandeja.
+    tray: bool,
+    looked: Instant,
 }
 
 /// Captura do fundo para o liquid glass.
@@ -208,7 +307,7 @@ impl Window {
     /// Liga, move ou desliga a captura conforme os ajustes, e entrega a imagem ao desenho.
     fn look_behind(&mut self, p: &mut Panel, pos: POINT, (w, h): (i32, i32)) {
         let place = [pos.x, pos.y, w, h];
-        if !p.app.settings.now.janela.liquid_glass {
+        if !p.app.settings.now.janela.liquid_glass || p.full() {
             self.behind = Behind::Off;
         } else if matches!(self.behind, Behind::Off) {
             let changed = || {
@@ -248,7 +347,28 @@ impl Window {
         (f64::from(x) / self.scale - at.0, f64::from(y) / self.scale - at.1)
     }
 
+    /// Põe ou tira o ícone da bandeja. Quem mexe nele é a thread da janela.
+    fn set_tray(&mut self, on: bool) {
+        if std::mem::replace(&mut self.tray, on) != on {
+            // SAFETY: a mensagem só leva um número.
+            unsafe { SendMessageW(self.hwnd, TRAY_SET, Some(WPARAM(on.into())), None) };
+        }
+    }
+
     fn draw(&mut self, p: &mut Panel) -> windows::core::Result<()> {
+        self.set_tray(p.app.settings.now.programa.bandeja);
+        if self.looked.elapsed() > Duration::from_millis(900) {
+            self.looked = Instant::now();
+            p.covered = p.app.settings.now.janela.esconder_tela_cheia && covered(self.hwnd);
+        }
+        if p.concealed() {
+            if std::mem::replace(&mut self.shown, false) {
+                self.behind = Behind::Off;
+                // SAFETY: a janela existe até o programa sair.
+                let _ = unsafe { ShowWindow(self.hwnd, SW_HIDE) };
+            }
+            return Ok(());
+        }
         let Some(s) = p.chosen().map(|i| p.screens[i].clone()) else { return Ok(()) };
         let g = p.fitted(&s);
         self.at = p.corner(&s);
@@ -304,7 +424,7 @@ impl Window {
             let _ = DeleteObject(bitmap.into());
             r?;
 
-            let top = p.app.settings.now.janela.sempre_visivel;
+            let top = p.app.settings.now.janela.sempre_visivel || p.full();
             if self.top != Some(top) {
                 let after = if top { HWND_TOPMOST } else { HWND_BOTTOM };
                 if !top {
@@ -362,6 +482,8 @@ pub async fn run(pinned: Option<String>) -> Result<(), Failure> {
         shown: false,
         behind: Behind::Off,
         told: false,
+        tray: false,
+        looked: Instant::now(),
     };
     let mut last = Instant::now() - FRAME;
     let mut fine = false;
@@ -373,6 +495,7 @@ pub async fn run(pinned: Option<String>) -> Result<(), Failure> {
         }
         if p.quit || p.app.quit {
             smooth(false, &mut fine);
+            win.set_tray(false);
             // SAFETY: `one` não é mais usado. Solta já, para a versão nova poder abrir.
             let _ = unsafe { CloseHandle(one) };
             return Ok(());
@@ -422,6 +545,10 @@ pub async fn run(pinned: Option<String>) -> Result<(), Failure> {
                     if matches!(&win.behind, Behind::On(b) if b.ended()) {
                         win.behind = Behind::Refused;
                     }
+                    p.dirty = true;
+                }
+                Input::Order(o) => {
+                    p.app.on_order(o);
                     p.dirty = true;
                 }
                 Input::Close => p.quit = true,

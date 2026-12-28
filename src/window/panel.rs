@@ -5,7 +5,7 @@
 //! apertado, mesmo que a janela já tenha andado.
 
 use super::draw::{Again, Area, Hit, Painter, View};
-use crate::core::app::App;
+use crate::core::app::{App, Order};
 use crate::core::menu::Kind;
 use std::time::{Duration, Instant};
 use tiny_skia::Pixmap;
@@ -31,6 +31,8 @@ pub struct Screen {
     pub y: i32,
     pub w: i32,
     pub h: i32,
+    /// Monitor inteiro (x, y, largura, altura); o resto pode descontar barras.
+    pub whole: (i32, i32, i32, i32),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -90,6 +92,10 @@ pub struct Panel {
     pub dirty: bool,
     pub wake: Option<Instant>,
     pub quit: bool,
+    /// Há outro programa em tela cheia no caminho.
+    pub covered: bool,
+    #[cfg(unix)]
+    wish: tokio::sync::watch::Sender<super::tray::Wish>,
     painter: Painter,
     hits: Vec<(Area, Hit)>,
     press: Option<Press>,
@@ -97,8 +103,18 @@ pub struct Panel {
 }
 
 impl Panel {
-    pub fn new(app: App) -> Result<Self, String> {
+    pub fn new(mut app: App) -> Result<Self, String> {
+        app.full = Some(false);
+        #[cfg(unix)]
+        let wish = {
+            let (tx, rx) = tokio::sync::watch::channel(Self::wish(&app));
+            tokio::spawn(super::tray::keep(app.orders(), rx));
+            tx
+        };
         Ok(Self {
+            covered: false,
+            #[cfg(unix)]
+            wish,
             app,
             screens: vec![],
             view: View::default(),
@@ -110,6 +126,34 @@ impl Panel {
             press: None,
             rolled: Instant::now(),
         })
+    }
+
+    #[cfg(unix)]
+    fn wish(app: &App) -> super::tray::Wish {
+        let p = &app.settings.now.programa;
+        (p.bandeja, p.idioma.clone())
+    }
+
+    pub fn full(&self) -> bool {
+        self.app.full == Some(true)
+    }
+
+    /// Não deve aparecer agora. Quem chama tira a janela da tela e volta a perguntar.
+    pub fn concealed(&mut self) -> bool {
+        let gone =
+            self.app.concealed() || (self.covered && self.app.settings.now.janela.esconder_tela_cheia && !self.full());
+        if gone {
+            self.press = None;
+            self.view.mouse = None;
+            self.view.mouse_since = None;
+            self.dirty = false;
+            self.wake = Some(Instant::now() + Duration::from_secs(1));
+        }
+        gone
+    }
+
+    fn text_size(&self) -> f32 {
+        self.view.big.unwrap_or(self.app.settings.now.texto.tamanho as f32)
     }
 
     pub fn geometry(&self) -> Geometry {
@@ -136,8 +180,17 @@ impl Panel {
         named.or((!self.screens.is_empty()).then_some(0))
     }
 
-    /// Geometria que cabe no monitor.
+    /// Onde a janela deve estar neste monitor.
     pub fn fitted(&self, s: &Screen) -> Geometry {
+        if self.full() {
+            let (x, y, w, h) = s.whole;
+            return Geometry { x: x - s.x, y: s.y + s.h - y - h, w, h };
+        }
+        self.placed(s)
+    }
+
+    /// Geometria que cabe no monitor.
+    fn placed(&self, s: &Screen) -> Geometry {
         let g = self.geometry();
         let (w, h) = (g.w.clamp(MIN.0, s.w.max(MIN.0)), g.h.clamp(MIN.1, s.h.max(MIN.1)));
         Geometry { x: g.x.clamp(0, (s.w - w).max(0)), y: g.y.clamp(0, (s.h - h).max(0)), w, h }
@@ -155,7 +208,6 @@ impl Panel {
     }
 
     /// Há um botão apertado: as posições contam a partir de onde a janela estava.
-    #[cfg(windows)]
     pub fn pressed(&self) -> bool {
         self.press.is_some()
     }
@@ -165,8 +217,26 @@ impl Panel {
         self.press = None;
     }
 
+    /// A janela foi parar neste canto por conta do sistema: vale o lugar real.
+    #[cfg(unix)]
+    pub fn found_at(&mut self, corner: (f64, f64)) {
+        if self.full() {
+            return;
+        }
+        let Some(s) = self.chosen().map(|i| self.screens[i].clone()) else { return };
+        let (g, now) = (self.fitted(&s), self.corner(&s));
+        if (now.0 - corner.0).abs() > 1.0 || (now.1 - corner.1).abs() > 1.0 {
+            self.drag_to(corner, g, (f64::from(g.w) / 2.0, f64::from(g.h) / 2.0), (0.0, 0.0));
+        }
+    }
+
     /// Passagem do tempo. Chamar antes de olhar `dirty`.
     pub fn tick(&mut self) {
+        #[cfg(unix)]
+        self.wish.send_if_modified(|w| {
+            let new = Self::wish(&self.app);
+            std::mem::replace(w, new.clone()) != new
+        });
         if self.view.roll != 0.0 && self.rolled.elapsed() > ROLL_BACK {
             self.view.roll = 0.0;
             self.dirty = true;
@@ -175,6 +245,8 @@ impl Panel {
 
     /// Desenha e anota as áreas clicáveis e a hora do próximo quadro.
     pub fn draw(&mut self, w: u32, h: u32, scale: f32) -> Pixmap {
+        // Em tela cheia o texto acompanha o monitor.
+        self.view.big = self.full().then(|| (w.min(h) as f32 / 24.0).max(13.0));
         let (image, hits, again) = self.painter.draw(&self.app, &self.view, w, h, scale);
         self.hits = hits;
         self.dirty = again == Again::Now;
@@ -218,6 +290,9 @@ impl Panel {
 
     /// Bordas sob o cursor.
     fn edges(&self, (x, y): (f64, f64)) -> Option<Drag> {
+        if self.full() {
+            return None;
+        }
         let g = self.geometry();
         let side = |v: f64, len: i32| {
             if v < f64::from(EDGE) {
@@ -259,6 +334,9 @@ impl Panel {
             self.dirty = true;
             return;
         };
+        if self.app.full == Some(true) {
+            return;
+        }
         let (dx, dy) = (at.0 - p.at.0, at.1 - p.at.1);
         if p.drag.is_none() {
             if dx.hypot(dy) < 4.0 || p.button == Button::Middle {
@@ -362,6 +440,11 @@ impl Panel {
                 self.show_selected();
             }
             Hit::Quit => self.quit = true,
+            Hit::Topic(dir) => {
+                self.app.turn_topic(dir);
+                self.show_selected();
+            }
+            Hit::Full => self.app.on_order(Order::Full),
         }
     }
 
@@ -372,7 +455,7 @@ impl Panel {
 
     fn show_selected(&mut self) {
         // Abre já mostrando a linha atual.
-        let row = (self.app.settings.now.texto.tamanho as f32 * 1.75).round();
+        let row = (self.text_size() * 1.75).round();
         self.view.menu_scroll = self.app.menu.map_or(0.0, |m| m.selected.saturating_sub(1) as f32 * row);
     }
 
@@ -381,7 +464,7 @@ impl Panel {
         let Some(at) = self.chosen() else { return };
         let (now, next) = (&self.screens[at], &self.screens[(at + 1) % self.screens.len()]);
         let ((aw, ah), (bw, bh)) = ((now.w, now.h), (next.w, next.h));
-        let g = self.fitted(now);
+        let g = self.placed(now);
         let along = |v: i32, len: i32, a: i32, b: i32| {
             (f64::from(v) / f64::from((a - len).max(1)) * f64::from((b - len).max(0))).round() as i32
         };
@@ -393,7 +476,7 @@ impl Panel {
     pub fn wheel(&mut self, by: f32) {
         self.dirty = true;
         if self.app.menu.is_some() {
-            let row = (self.app.settings.now.texto.tamanho as f32 * 1.75).round();
+            let row = (self.text_size() * 1.75).round();
             let most = self.app.menu_rows().len() as f32 * row;
             self.view.menu_scroll = (self.view.menu_scroll + by).clamp(0.0, most);
         } else {

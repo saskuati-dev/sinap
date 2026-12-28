@@ -9,6 +9,8 @@ Firefox, Chrome... Written in Rust.
 - Follows whatever started playing last, or only the source you pin.
 - Lyrics out of sync? One click switches the lyrics source, and the choice is
   remembered per song.
+- Optional translation below each line (off by default).
+- Fullscreen: point at the cover and click the arrows.
 - Click a line to jump to it (if the player allows seeking).
 - Word-by-word karaoke, when the lyrics carry those timings.
 - Accent color taken from the cover, always checked for contrast.
@@ -55,8 +57,8 @@ never). To check right away, use *Check for updates* in the settings or run
 
 ### Window
 
-On Linux it needs Wayland with layer-shell: KDE Plasma, Sway, Hyprland, niri,
-COSMIC... On GNOME and X11, use the terminal.
+On Linux it runs natively on Wayland with layer-shell (KDE Plasma, Sway, Hyprland,
+niri, COSMIC...) and through X11 on GNOME and X11 desktops.
 
 | Mouse | Action |
 |---|---|
@@ -90,7 +92,8 @@ in other terminals.
 
 ## Settings
 
-Almost everything is in the settings (button or `c` key) and in the commented
+Almost everything is in the settings (button or `c` key), split into four topics
+(switch with the arrows, or `Tab` in the terminal), and in the commented
 file `~/.config/verso/config.toml`, applied as soon as you save it: monitor,
 position, liquid glass, opacity, blur, corners, background color, text, color, default delay, order
 of the lyrics sources and players to ignore.
@@ -141,7 +144,8 @@ terminal, it uses the terminal. The settings file is
 
 To find the lyrics, the song's title, artist, album and duration are sent to
 online lyrics services. The update check contacts GitHub and sends only the
-program's version. Both can be turned off in the settings. Your own accounts and
+program's version. Both can be turned off in the settings. *Translation below
+lyrics* is off by default; when on, the lyrics are sent to Google Translate. Your own accounts and
 servers go in `~/.config/lyricsmpris/config.toml` (see
 `crates/lyricsmpris/README.md`).
 

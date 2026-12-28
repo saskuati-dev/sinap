@@ -4,7 +4,7 @@ use crate::core::app::App;
 use crate::core::color::Rgb;
 use crate::core::lang::t;
 use crate::core::menu::Kind;
-use crate::core::settings::Alinhamento;
+use crate::core::settings::{Alinhamento, Topic};
 use cosmic_text::{Align, Attrs, Buffer, Color, Family, FontSystem, LayoutGlyph, Metrics, Shaping, SwashCache, Weight};
 use lyricsmpris::lyrics::LyricLine;
 use std::collections::HashMap;
@@ -13,6 +13,7 @@ use tiny_skia::{FillRule, Mask, Paint, Path, PathBuilder, Pixmap, PixmapPaint, R
 
 const TEXT: Rgb = [240, 240, 240];
 const DIM: Rgb = [188, 188, 188];
+const FAINT: Rgb = [125; 3];
 const PAD: f32 = 8.0;
 /// Velocidade do texto que corre, em pixels por segundo, e o espaço entre voltas.
 const MARQUEE: f32 = 32.0;
@@ -31,6 +32,10 @@ pub enum Hit {
     Row(usize, i32),
     Back,
     Quit,
+    /// Assunto anterior (-1) ou seguinte (1) dos ajustes.
+    Topic(i32),
+    /// Entra ou sai da tela cheia.
+    Full,
 }
 
 /// Quando a tela precisa ser desenhada de novo sem que nada aconteça.
@@ -59,6 +64,8 @@ pub struct View {
     /// Deslocamento da letra pela roda do mouse.
     pub roll: f32,
     pub menu_scroll: f32,
+    /// Tamanho do texto em tela cheia.
+    pub big: Option<f32>,
     /// O sistema desfoca o que está atrás da janela.
     pub blur: bool,
     /// O que está atrás, quando é o verso que desenha o vidro, e onde a janela
@@ -110,6 +117,8 @@ pub struct Painter {
     hover: f32,
     /// Reflexos do vidro, refeitos só quando o tamanho muda.
     glass: Option<((u32, u32, u32), Pixmap)>,
+    /// Fundo da tela cheia: a capa desfocada e escura.
+    wall: Option<((u64, u32, u32), Pixmap)>,
     #[cfg(windows)]
     bent: Option<((u64, (i32, i32), u32, u32), Pixmap)>,
     last: Instant,
@@ -143,6 +152,7 @@ impl Painter {
             scroll: 0.0,
             scroll_track: String::new(),
             hover: 0.0,
+            wall: None,
             glass: None,
             #[cfg(windows)]
             bent: None,
@@ -180,7 +190,14 @@ impl Painter {
         self.last = Instant::now();
         let real = |v: u32| ((v as f32 * scale).round() as u32).max(1);
         let pm = Pixmap::new(real(w), real(h)).unwrap();
-        let mut s = Scene { p: self, pm, scale, glass: set.janela.liquid_glass, hits: vec![], again: Again::Never };
+        let mut s = Scene {
+            p: self,
+            pm,
+            scale,
+            glass: set.janela.liquid_glass && v.big.is_none(),
+            hits: vec![],
+            again: Again::Never,
+        };
 
         let goal = f32::from(u8::from(v.mouse.is_some()));
         s.p.hover = approach(s.p.hover, goal, dt * 14.0, 0.01);
@@ -192,6 +209,16 @@ impl Painter {
         let all = Area::new(0.0, 0.0, w as f32, h as f32);
         #[cfg(windows)]
         s.behind(v, j.raio() as f32);
+        if v.big.is_some() {
+            s.wall(app, all);
+            s.window(app, v, all, dt);
+            if v.mouse.is_some() {
+                let side = v.big.unwrap_or(13.0) * 1.6;
+                let a = Area::new(all.w - side - PAD, all.h - side - PAD, side, side);
+                s.button(v, a, Hit::Full, Icon::Close);
+            }
+            return (s.pm, s.hits, s.again);
+        }
         s.rect(all, app.back, opacity);
         s.window(app, v, all, dt);
         if j.liquid_glass {
@@ -441,7 +468,7 @@ impl Scene<'_> {
     }
 
     fn window(&mut self, app: &App, v: &View, all: Area, dt: f32) {
-        let size = app.settings.now.texto.tamanho as f32;
+        let size = v.big.unwrap_or(app.settings.now.texto.tamanho as f32);
         let small = (size * 0.84).max(6.0);
         let accent = app.accent;
 
@@ -458,7 +485,7 @@ impl Scene<'_> {
             let thick = if v.mouse.is_some_and(|m| area.has(m)) { 4.0 } else { 2.0 };
             let part = (app.position() / len).clamp(0.0, 1.0) as f32;
             // No vidro, a borda é do reflexo: a linha fica logo abaixo.
-            let y = if app.settings.now.janela.liquid_glass { 2.5 } else { 0.0 };
+            let y = if self.glass { 2.5 } else { 0.0 };
             self.rect(Area::new(0.0, y, all.w, thick), [255; 3], 0.16);
             self.rect(Area::new(0.0, y, all.w * part, thick), accent, 1.0);
             self.hits.push((area, Hit::Progress));
@@ -489,6 +516,26 @@ impl Scene<'_> {
         }
     }
 
+    /// Fundo da tela cheia: a capa bem desfocada e escurecida, para a letra se destacar.
+    fn wall(&mut self, app: &App, all: Area) {
+        let (w, h) = (self.pm.width(), self.pm.height());
+        let Some(img) = &app.cover else { return self.rect(all, app.back, 1.0) };
+        if self.p.wall.as_ref().is_none_or(|(k, _)| *k != (app.cover_id, w, h)) {
+            use image::imageops::{self, FilterType};
+            let small = imageops::blur(&imageops::thumbnail(img, 32, 32), 3.0);
+            let part = imageops::crop_imm(&small, 0, 0, 32, 32 * h.min(w) / w.max(1)).to_image();
+            let big = imageops::resize(&part, w, h, FilterType::CatmullRom);
+            let Some(mut pm) = Pixmap::new(w, h) else { return };
+            for (d, s) in pm.data_mut().chunks_exact_mut(4).zip(big.pixels()) {
+                d.copy_from_slice(&[s[0] / 4, s[1] / 4, s[2] / 4, 255]);
+            }
+            self.p.wall = Some(((app.cover_id, w, h), pm));
+        }
+        if let Some((_, pm)) = &self.p.wall {
+            self.pm.data_mut().copy_from_slice(pm.data());
+        }
+    }
+
     /// Volta uma área ao fundo da janela.
     fn erase(&mut self, app: &App, v: &View, a: Area) {
         let j = &app.settings.now.janela;
@@ -514,7 +561,22 @@ impl Scene<'_> {
         let top = 8.0;
         let block = big_h + small_h * 2.0;
         let mut x = PAD;
-        if self.cover(app, Area::new(x, top, block, block)) {
+        let art = Area::new(x, top, block, block);
+        if self.cover(app, art) {
+            if v.mouse.is_some_and(|m| art.has(m)) {
+                let r = if self.glass { 12.0 } else { 0.0 };
+                if let Some(p) = rounded(art, r) {
+                    let t = Transform::from_scale(self.scale, self.scale);
+                    self.pm.fill_path(&p, &Self::paint([0; 3], 0.6), FillRule::Winding, t, None);
+                }
+                let side = block * 0.46;
+                let icon = if v.big.is_some() { Icon::Shrink } else { Icon::Expand };
+                let at = Area::new(art.x + (block - side) / 2.0, art.y + (block - side) / 2.0, side, side);
+                if let Some(p) = icon.path(at) {
+                    self.fill(&p, [255; 3]);
+                }
+            }
+            self.hits.push((art, Hit::Full));
             x += block + PAD;
         }
         let right = all.w - PAD;
@@ -612,9 +674,19 @@ impl Scene<'_> {
             .collect();
         let mut tops = Vec::with_capacity(keys.len() + 1);
         let mut y = 0.0;
-        for k in &keys {
+        // Tradução menor, logo abaixo do verso.
+        let notes: Vec<Option<(Key, f32)>> = (0..keys.len())
+            .map(|i| {
+                let k = Self::key(app.translation(i)?, size * 0.8, false);
+                Some((Key { width: keys[i].width, center: keys[i].center, ..k }, self.height(&keys[i])))
+            })
+            .collect();
+        for (k, note) in keys.iter().zip(&notes) {
             tops.push(y);
             y += self.height(k) + gap;
+            if let Some((n, _)) = note {
+                y += self.height(n) + gap;
+            }
         }
         tops.push(y);
 
@@ -652,6 +724,10 @@ impl Scene<'_> {
                 let Some((_, from, to)) = words.iter().find(|(end, ..)| g.start < *end) else { return plain };
                 mix(TEXT, accent, ((t - from) / (to - from).max(0.05)).clamp(0.0, 1.0))
             });
+            if let Some((n, down)) = &notes[i] {
+                let c = if active == Some(i) { [205; 3] } else { FAINT };
+                self.write(n, (a.x, a.y + down), area, (0.0, fade), |_| c);
+            }
             self.hits.push((seen, Hit::Line(i)));
             if app.playing() && words.last().is_some_and(|(.., end)| t < *end + 0.1) {
                 self.again = self.again.sooner(Again::In(Duration::from_millis(33)));
@@ -676,7 +752,26 @@ impl Scene<'_> {
         self.hits.push((back, Hit::Back));
         self.write(&k, (x, title.y + rh * 0.12), title, (0.0, 0.0), |_| app.accent);
         self.button(v, Area::new(title.x + title.w - rh, title.y, rh, rh), Hit::Quit, Icon::Close);
-        let list = Area::new(0.0, title.y + rh, area.w, area.y + area.h - title.y - rh - 2.0);
+        let mut top = title.y + rh;
+        if let Some(now) = app.menu_topic() {
+            // ‹ Aparência ›: cada metade da linha leva para um lado.
+            let line = Area::new(0.0, top, area.w, rh);
+            self.rect(line, [255; 3], 0.07);
+            // As setas não andam quando o nome muda de tamanho.
+            let widest = Topic::ALL.iter().map(|t| self.width(&Self::key(t.label(), size, true))).fold(0.0, f32::max);
+            for (dir, icon) in [(-1, Icon::Left), (1, Icon::Right)] {
+                let side = dir as f32;
+                let half = Area::new(if dir < 0 { 0.0 } else { area.w / 2.0 }, top, area.w / 2.0, rh);
+                let x = area.w / 2.0 + side * (widest / 2.0 + rh * 0.6) - rh * 0.35;
+                self.button(v, Area::new(x, top, rh * 0.7, rh), Hit::Topic(dir), icon);
+                self.hits.push((half, Hit::Topic(dir)));
+            }
+            let k = Self::key(now.label(), size, true);
+            let x = (area.w - self.width(&k)) / 2.0;
+            self.write(&k, (x, top + rh * 0.12), line, (0.0, 0.0), |_| TEXT);
+            top += rh;
+        }
+        let list = Area::new(0.0, top, area.w, area.y + area.h - top - 2.0);
         if rows.is_empty() {
             return self.center(t("Nenhuma letra encontrada ainda"), size, list, DIM);
         }
@@ -764,6 +859,9 @@ enum Icon {
     Close,
     Left,
     Right,
+    /// Setas na diagonal, para fora e para dentro.
+    Expand,
+    Shrink,
 }
 
 impl Icon {
@@ -795,6 +893,25 @@ impl Icon {
                     .chain([(0.5, 0.6), (0.2, 0.9), (0.1, 0.8), (0.4, 0.5)])
                     .collect(),
             ],
+            Self::Expand | Self::Shrink => {
+                // A seta do alto à direita; a outra é ela girada meia volta.
+                let mut all = if matches!(self, Self::Expand) {
+                    vec![
+                        bar(0.56, 0.06, 0.38, 0.1),
+                        bar(0.84, 0.16, 0.1, 0.28),
+                        vec![(0.77, 0.16), (0.84, 0.16), (0.84, 0.23), (0.62, 0.45), (0.55, 0.38)],
+                    ]
+                } else {
+                    vec![
+                        bar(0.56, 0.34, 0.38, 0.1),
+                        bar(0.56, 0.06, 0.1, 0.28),
+                        vec![(0.88, 0.05), (0.95, 0.12), (0.73, 0.34), (0.66, 0.34), (0.66, 0.27)],
+                    ]
+                };
+                let turned: Vec<_> = all.iter().map(|s| s.iter().map(|(x, y)| (1.0 - x, 1.0 - y)).collect()).collect();
+                all.extend::<Vec<Vec<_>>>(turned);
+                all
+            }
             Self::Left => vec![vec![(0.65, 0.12), (0.75, 0.22), (0.46, 0.5), (0.75, 0.78), (0.65, 0.88), (0.26, 0.5)]],
             Self::Right => vec![vec![(0.35, 0.12), (0.25, 0.22), (0.54, 0.5), (0.25, 0.78), (0.35, 0.88), (0.74, 0.5)]],
         }

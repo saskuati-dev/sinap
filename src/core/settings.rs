@@ -20,6 +20,10 @@ pub struct Janela {
     pub largura: u32,
     pub altura: u32,
     pub sempre_visivel: bool,
+    /// Some quando nada toca há algum tempo.
+    pub esconder_parado: bool,
+    /// Dá lugar a outro programa em tela cheia.
+    pub esconder_tela_cheia: bool,
     pub opacidade: f64,
     pub opacidade_mouse: f64,
     pub desfoque: bool,
@@ -72,6 +76,8 @@ pub enum Alinhamento {
 pub struct Letra {
     pub karaoke: bool,
     pub sem_tempo: bool,
+    /// Tradução embaixo de cada verso, feita na internet.
+    pub traducao: bool,
     pub atraso: f64,
     pub ordem: Vec<String>,
     pub desligadas: Vec<String>,
@@ -89,6 +95,8 @@ pub struct Programa {
     /// "auto" segue o sistema.
     pub idioma: String,
     pub atualizar: Atualizar,
+    /// Ícone na bandeja do sistema.
+    pub bandeja: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
@@ -126,6 +134,8 @@ impl Default for Janela {
             largura: 340,
             altura: 220,
             sempre_visivel: true,
+            esconder_parado: false,
+            esconder_tela_cheia: false,
             opacidade: 0.65,
             opacidade_mouse: 0.80,
             desfoque: true,
@@ -144,20 +154,27 @@ impl Default for Texto {
 
 impl Default for Programa {
     fn default() -> Self {
-        Self { idioma: "auto".into(), atualizar: Atualizar::default() }
+        Self { idioma: "auto".into(), atualizar: Atualizar::default(), bandeja: true }
     }
 }
 
 impl Default for Letra {
     fn default() -> Self {
-        Self { karaoke: true, sem_tempo: false, atraso: -1.0, ordem: vec![], desligadas: vec![] }
+        Self { karaoke: true, sem_tempo: false, traducao: false, atraso: -1.0, ordem: vec![], desligadas: vec![] }
     }
 }
 
 /// O que a tela de ajustes mostra.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Item {
+    /// Só enquanto o programa está aberto: não vai para o arquivo.
+    TelaCheia,
     SempreVisivel,
+    EsconderParado,
+    EsconderTelaCheia,
+    Bandeja,
+    /// Quem guarda é o sistema.
+    AbrirComSistema,
     Opacidade,
     OpacidadeMouse,
     #[cfg_attr(windows, allow(dead_code))]
@@ -173,6 +190,7 @@ pub enum Item {
     Atraso,
     /// Vale só para a música na tela, somado ao padrão; fica com ela, e não na configuração.
     AtrasoMusica,
+    Traducao,
     Idioma,
     Atualizar,
     /// Não é um valor: ao acionar, procura (ou instala) uma versão nova.
@@ -182,6 +200,35 @@ pub enum Item {
     /// Fecha o programa.
     Sair,
     Provider(&'static str),
+}
+
+/// Assuntos em que os ajustes são divididos.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Topic {
+    #[default]
+    Aparencia,
+    Janela,
+    Letra,
+    Programa,
+}
+
+impl Topic {
+    pub const ALL: [Self; 4] = [Self::Aparencia, Self::Janela, Self::Letra, Self::Programa];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Aparencia => t("Aparência"),
+            Self::Janela => t("Janela"),
+            Self::Letra => t("Letra"),
+            Self::Programa => t("Programa"),
+        }
+    }
+
+    /// O vizinho; depois do último vem o primeiro.
+    pub fn turn(self, dir: i32) -> Self {
+        let at = Self::ALL.iter().position(|t| *t == self).unwrap_or(0) as i32;
+        Self::ALL[(at + dir).rem_euclid(Self::ALL.len() as i32) as usize]
+    }
 }
 
 /// Cores oferecidas na tela de ajustes; no arquivo vale qualquer `#rrggbb`.
@@ -227,7 +274,6 @@ impl Item {
     pub fn all() -> Vec<Self> {
         use Item::*;
         vec![
-            SempreVisivel,
             LiquidGlass,
             Opacidade,
             OpacidadeMouse,
@@ -235,19 +281,38 @@ impl Item {
             Desfoque,
             Cantos,
             Fundo,
+            Destaque,
             Tamanho,
             Alinhamento,
-            Destaque,
+            TelaCheia,
+            SempreVisivel,
+            EsconderParado,
+            EsconderTelaCheia,
             Karaoke,
+            Traducao,
             SemTempo,
-            Atraso,
             AtrasoMusica,
+            Atraso,
             Fontes,
             Idioma,
+            AbrirComSistema,
+            Bandeja,
             Atualizar,
             Procurar,
             Sair,
         ]
+    }
+
+    pub fn topic(self) -> Topic {
+        use Item::*;
+        match self {
+            LiquidGlass | Opacidade | OpacidadeMouse | Desfoque | Cantos | Fundo | Destaque | Tamanho | Alinhamento => {
+                Topic::Aparencia
+            }
+            TelaCheia | SempreVisivel | EsconderParado | EsconderTelaCheia => Topic::Janela,
+            Karaoke | Traducao | SemTempo | AtrasoMusica | Atraso | Fontes | Provider(_) => Topic::Letra,
+            Idioma | AbrirComSistema | Bandeja | Atualizar | Procurar | Sair => Topic::Programa,
+        }
     }
 
     /// Os que fazem efeito agora: o liquid glass assume a aparência do fundo.
@@ -262,6 +327,11 @@ impl Item {
 
     pub fn label(self) -> String {
         match self {
+            Self::TelaCheia => t("Tela cheia").into(),
+            Self::EsconderParado => t("Esconder quando nada toca").into(),
+            Self::EsconderTelaCheia => t("Esconder em tela cheia").into(),
+            Self::Bandeja => t("Ícone na bandeja").into(),
+            Self::AbrirComSistema => t("Abrir com o sistema").into(),
             Self::SempreVisivel => t("Ficar sobre as janelas").into(),
             Self::Opacidade => t("Opacidade").into(),
             Self::OpacidadeMouse => t("Opacidade com o mouse").into(),
@@ -274,6 +344,7 @@ impl Item {
             Self::Destaque => t("Cor de destaque").into(),
             Self::Karaoke => t("Karaokê por palavra").into(),
             Self::SemTempo => t("Aceitar letra sem tempo").into(),
+            Self::Traducao => t("Tradução embaixo da letra").into(),
             Self::Atraso => t("Atraso padrão da letra").into(),
             Self::AtrasoMusica => t("Atraso desta música").into(),
             Self::Idioma => t("Idioma").into(),
@@ -289,7 +360,11 @@ impl Item {
 impl Settings {
     pub fn value(&self, i: Item) -> String {
         match i {
+            Item::Traducao => onoff(self.letra.traducao),
             Item::SempreVisivel => onoff(self.janela.sempre_visivel),
+            Item::EsconderParado => onoff(self.janela.esconder_parado),
+            Item::EsconderTelaCheia => onoff(self.janela.esconder_tela_cheia),
+            Item::Bandeja => onoff(self.programa.bandeja),
             Item::Opacidade => format!("{:.0}%", self.janela.opacidade * 100.0),
             Item::OpacidadeMouse => format!("{:.0}%", self.janela.opacidade_mouse * 100.0),
             Item::Desfoque => onoff(self.janela.desfoque),
@@ -318,7 +393,8 @@ impl Settings {
                 let all = SUPPORTED_PROVIDERS.len();
                 tf("{} de {}", &[&self.providers().len(), &all])
             }
-            Item::AtrasoMusica | Item::Sair => String::new(),
+            Item::AbrirComSistema => onoff(super::startup::on()),
+            Item::AtrasoMusica | Item::TelaCheia | Item::Sair => String::new(),
             Item::Provider(p) => onoff(!self.letra.desligadas.iter().any(|d| d == p)),
         }
     }
@@ -333,6 +409,9 @@ impl Settings {
         }
         Some(match i {
             Item::SempreVisivel => ("janela", "sempre_visivel", flip(&mut j.sempre_visivel)),
+            Item::EsconderParado => ("janela", "esconder_parado", flip(&mut j.esconder_parado)),
+            Item::EsconderTelaCheia => ("janela", "esconder_tela_cheia", flip(&mut j.esconder_tela_cheia)),
+            Item::Bandeja => ("programa", "bandeja", flip(&mut self.programa.bandeja)),
             Item::Opacidade => {
                 j.opacidade = round2(step(j.opacidade, 0.05 * d, 0.2, 1.0));
                 ("janela", "opacidade", j.opacidade.into())
@@ -367,6 +446,7 @@ impl Settings {
             }
             Item::Karaoke => ("letra", "karaoke", flip(&mut l.karaoke)),
             Item::SemTempo => ("letra", "sem_tempo", flip(&mut l.sem_tempo)),
+            Item::Traducao => ("letra", "traducao", flip(&mut l.traducao)),
             Item::Atraso => {
                 l.atraso = round2(step(l.atraso, 0.1 * d, -30.0, 30.0));
                 ("letra", "atraso", l.atraso.into())
@@ -388,7 +468,12 @@ impl Settings {
                 ("programa", "atualizar", name.into())
             }
             // São ações, ou o valor não é daqui.
-            Item::AtrasoMusica | Item::Procurar | Item::Fontes | Item::Sair => return None,
+            Item::AtrasoMusica
+            | Item::TelaCheia
+            | Item::AbrirComSistema
+            | Item::Procurar
+            | Item::Fontes
+            | Item::Sair => return None,
             Item::Provider(p) => {
                 match l.desligadas.iter().position(|d| d == p) {
                     Some(at) => drop(l.desligadas.remove(at)),

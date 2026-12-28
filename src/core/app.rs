@@ -3,12 +3,12 @@
 use super::color::{self, Rgb};
 use super::cover;
 use super::engine::Engine;
-use super::lang::{t, tf};
+use super::lang::{self, t, tf};
 use super::menu::Menu;
 use super::players::{self, Player, Selector};
-use super::settings::{Atualizar, Item, Settings, Store};
+use super::settings::{Atualizar, Item, Settings, Store, Topic};
 use super::songs::{Song, Songs};
-use super::update;
+use super::{translate, update};
 use image::RgbImage;
 use lyricsmpris::lyrics::LyricLine;
 use lyricsmpris::lyrics::types::active_line_index;
@@ -21,6 +21,8 @@ const SEARCH_LIMIT: Duration = Duration::from_secs(20);
 /// Por quanto tempo confiar no pulo pedido, até o player confirmar.
 const SEEK_TRUST: Duration = Duration::from_secs(4);
 /// Quanto o aviso de atualização fica a mais que os outros.
+/// Sem tocar por este tempo, a janela pode sumir.
+const IDLE: Duration = Duration::from_secs(10);
 const UPDATE_NOTICE: Duration = Duration::from_secs(12);
 const UPDATE_FIRST: Duration = Duration::from_secs(8);
 const UPDATE_EVERY: Duration = Duration::from_secs(24 * 3600);
@@ -33,6 +35,36 @@ pub enum Event {
     Error(String),
     /// Resultado da busca por atualização, e se foi o usuário que pediu.
     Update(Result<update::Outcome, String>, bool),
+    /// Veio da bandeja.
+    #[cfg(unix)]
+    Order(Order),
+    Translated(Version, Result<Vec<String>, String>),
+}
+
+/// Uma letra na tela: versão, título e idioma da tradução.
+type Version = (Option<u64>, String, &'static str);
+
+/// O que se pode pedir de fora da janela.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Order {
+    ShowHide,
+    Toggle,
+    Next,
+    Full,
+    Settings,
+    Quit,
+}
+
+impl Order {
+    /// Na ordem do menu da bandeja, com o texto de cada uma.
+    pub const ALL: [(Self, &'static str); 6] = [
+        (Self::ShowHide, "Mostrar ou esconder"),
+        (Self::Toggle, "Tocar ou pausar"),
+        (Self::Next, "Próxima música"),
+        (Self::Full, "Tela cheia"),
+        (Self::Settings, "Ajustes"),
+        (Self::Quit, "Sair do verso"),
+    ];
 }
 
 pub struct App {
@@ -50,6 +82,17 @@ pub struct App {
     pub menu: Option<Menu>,
     /// O usuário pediu para sair.
     pub quit: bool,
+    /// Tela cheia; `None` no terminal, onde não existe.
+    pub full: Option<bool>,
+    /// Assunto aberto nos ajustes.
+    pub topic: Topic,
+    /// Última tradução pedida, e a resposta.
+    asked: Option<Version>,
+    translated: Vec<String>,
+    /// Escondido pela bandeja.
+    hidden: bool,
+    /// Última vez que algo tocava.
+    busy: Instant,
     song: Song,
     /// A fonte lembrada (ou escolhida agora) já foi aplicada a esta música.
     source_done: bool,
@@ -97,6 +140,12 @@ impl App {
             settings,
             menu: None,
             quit: false,
+            full: None,
+            topic: Topic::default(),
+            asked: None,
+            translated: vec![],
+            hidden: false,
+            busy: Instant::now(),
             song: Song::default(),
             source_done: false,
             restart: None,
@@ -143,6 +192,33 @@ impl App {
             }
         }
         self.restore_source();
+        self.translate();
+    }
+
+    /// Pede a tradução da letra na tela, uma vez por versão.
+    fn translate(&mut self) {
+        if !self.settings.now.letra.traducao || self.lines().is_empty() {
+            return;
+        }
+        let what: Version = (self.lyrics.source, self.lyrics.title.clone(), lang::code());
+        if self.asked.as_ref() == Some(&what) {
+            return;
+        }
+        self.asked = Some(what.clone());
+        self.translated.clear();
+        let lines = self.lines().iter().map(|l| l.text.trim().to_string()).collect();
+        let tx = self.tx.clone();
+        tokio::spawn(async move {
+            let r = translate::lines(lines, what.2).await;
+            let _ = tx.send(Event::Translated(what, r)).await;
+        });
+    }
+
+    /// Tradução de um verso, se houver.
+    pub fn translation(&self, line: usize) -> Option<&str> {
+        let ours = self.asked.as_ref().is_some_and(|(s, t, _)| *s == self.lyrics.source && *t == self.lyrics.title);
+        let ready = self.settings.now.letra.traducao && ours && self.translated.len() == self.lines().len();
+        self.translated.get(line).map(String::as_str).filter(|t| ready && !t.is_empty())
     }
 
     pub fn on_event(&mut self, e: Event) {
@@ -156,7 +232,50 @@ impl App {
             Event::Cover(..) => {}
             Event::Error(m) => self.say(m),
             Event::Update(r, asked) => self.on_update(r, asked),
+            Event::Translated(what, r) if self.asked.as_ref() == Some(&what) => match r {
+                Ok(lines) => self.translated = lines,
+                Err(e) => self.say(e),
+            },
+            Event::Translated(..) => {}
+            #[cfg(unix)]
+            Event::Order(o) => self.on_order(o),
         }
+    }
+
+    pub fn on_order(&mut self, o: Order) {
+        match o {
+            // Se sumiu por falta de música, pedir para mostrar também traz de volta.
+            Order::ShowHide => {
+                self.hidden = !self.concealed();
+                self.busy = Instant::now();
+            }
+            Order::Toggle => self.command("PlayPause"),
+            Order::Next => self.command("Next"),
+            Order::Full => {
+                self.full = self.full.map(|f| !f);
+                self.menu = None;
+                (self.hidden, self.busy) = (false, Instant::now());
+            }
+            Order::Settings => {
+                self.hidden = false;
+                if self.menu.is_none() {
+                    self.toggle_menu(super::menu::Kind::Settings);
+                }
+            }
+            Order::Quit => self.quit = true,
+        }
+    }
+
+    /// A janela não deve aparecer agora.
+    pub fn concealed(&self) -> bool {
+        let idle = self.settings.now.janela.esconder_parado && self.menu.is_none() && !self.playing();
+        self.hidden || (idle && self.busy.elapsed() > IDLE)
+    }
+
+    /// Por onde a bandeja fala com o programa.
+    #[cfg(unix)]
+    pub fn orders(&self) -> mpsc::Sender<Event> {
+        self.tx.clone()
     }
 
     fn on_players(&mut self, mut list: Vec<Player>) {
@@ -203,6 +322,9 @@ impl App {
             });
         }
         self.player = new;
+        if self.playing() {
+            self.busy = Instant::now();
+        }
         if let Some((_, at)) = self.seek
             && at.elapsed() > SEEK_TRUST
         {
@@ -365,11 +487,14 @@ impl App {
         self.songs.set(&p.artist, &p.title, self.song.clone()).map_err(|e| tf("Não consegui salvar: {}", &[&e]))
     }
 
-    pub fn change_offset(&mut self, by: f64) {
+    /// Devolve se salvou; avisa nos dois casos.
+    pub fn change_offset(&mut self, by: f64) -> bool {
         // Somar zero troca o -0,0 por 0,0.
         self.song.atraso = (((self.song.atraso + by) * 10.0).round() / 10.0).clamp(-30.0, 30.0) + 0.0;
         let r = self.save_song();
+        let ok = r.is_ok();
         self.say(r.err().unwrap_or(tf("Atraso desta música: {}", &[&self.song_delay()])));
+        ok
     }
 
     pub fn song_delay(&self) -> String {
@@ -467,6 +592,10 @@ impl App {
         let old = self.settings.now.clone();
         if let Err(e) = self.settings.change(i, dir) {
             self.say(e);
+        } else if i == Item::Traducao && self.settings.now.letra.traducao {
+            // Ligar de novo também serve para tentar outra vez.
+            self.asked = None;
+            self.say(t("A letra é enviada ao Google Tradutor"));
         }
         self.settings_changed(&old);
     }
@@ -477,6 +606,7 @@ impl App {
         if (a.karaoke, a.sem_tempo) != (b.karaoke, b.sem_tempo) || old.providers() != now.providers() {
             self.restart = Some(Instant::now());
         }
+        self.translate();
         self.recolor();
     }
 

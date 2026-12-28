@@ -7,12 +7,14 @@ mod draw;
 mod lens;
 mod panel;
 #[cfg(unix)]
+mod tray;
+#[cfg(unix)]
 mod wayland;
 #[cfg(windows)]
 mod windows;
-
 #[cfg(unix)]
-pub use wayland::run;
+mod x11;
+
 #[cfg(windows)]
 pub use windows::{complain, run};
 
@@ -25,6 +27,17 @@ const BEHIND: [u8; 3] = [51; 3];
 const BUS_NAME: &str = "io.github.saskuati_dev.Verso";
 
 type Failure = Box<dyn std::error::Error>;
+
+/// Wayland quando o ambiente deixa a janela flutuar; senão, X11 (é o caso do GNOME).
+#[cfg(unix)]
+pub async fn run(pinned: Option<String>) -> Result<(), Failure> {
+    let bus = only_one().await?;
+    match wayland::connect() {
+        Ok(desk) => wayland::run(pinned, &bus, desk).await,
+        Err(_) if std::env::var_os("DISPLAY").is_some_and(|d| !d.is_empty()) => x11::run(pinned, &bus).await,
+        Err(e) => Err(e),
+    }
+}
 
 /// Garante uma janela só; vale enquanto o valor devolvido existir.
 #[cfg(unix)]

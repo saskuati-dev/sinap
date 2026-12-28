@@ -142,6 +142,14 @@ fn install() -> Install {
     if built || !p.parent().is_some_and(can_write) { Install::System } else { kind }
 }
 
+/// O arquivo a abrir para ter este programa de novo.
+pub fn program() -> Option<PathBuf> {
+    match install() {
+        Install::Whole(p) | Install::Binary(p) => Some(p),
+        Install::System => std::env::current_exe().ok(),
+    }
+}
+
 /// Este programa pode trocar a si mesmo?
 pub fn can_install() -> bool {
     install() != Install::System

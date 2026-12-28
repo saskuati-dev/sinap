@@ -82,6 +82,8 @@ impl Ui {
                     KeyCode::Char('c') if k.modifiers.contains(KeyModifiers::CONTROL) => return true,
                     KeyCode::Char('c') => app.toggle_menu(Kind::Settings),
                     KeyCode::Char('l') => app.toggle_menu(Kind::Sources),
+                    KeyCode::Tab => app.turn_topic(1),
+                    KeyCode::BackTab => app.turn_topic(-1),
                     KeyCode::Up => app.menu_move(-1),
                     KeyCode::Down => app.menu_move(1),
                     KeyCode::PageUp => app.menu_move(-8),
@@ -101,8 +103,8 @@ impl Ui {
                 KeyCode::Right => app.seek_to(app.position() + 5.0),
                 KeyCode::Up => self.roll(-1),
                 KeyCode::Down => self.roll(1),
-                KeyCode::Char('+' | '=') => app.change_offset(0.5),
-                KeyCode::Char('-') => app.change_offset(-0.5),
+                KeyCode::Char('+' | '=') => drop(app.change_offset(0.5)),
+                KeyCode::Char('-') => drop(app.change_offset(-0.5)),
                 KeyCode::Char('r') => app.next_source(1),
                 KeyCode::Char('R') => app.next_source(-1),
                 KeyCode::Char('l') => app.toggle_menu(Kind::Sources),
@@ -141,6 +143,7 @@ impl Ui {
                         Some((_, Hit::Settings)) => app.toggle_menu(Kind::Settings),
                         Some((_, Hit::Back)) => app.menu_back(),
                         Some((_, Hit::Row(i))) => app.menu_act(i, 1),
+                        Some((_, Hit::Topic(dir))) => app.turn_topic(dir),
                         None => {}
                     },
                     MouseEventKind::Down(MouseButton::Right) => match self.layout.hit(m.column, m.row) {

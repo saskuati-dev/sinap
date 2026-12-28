@@ -5,8 +5,8 @@
 //! que o sistema considera "agarrada" — e a visível segue o cursor, inclusive
 //! para outro monitor.
 
+use super::Failure;
 use super::panel::{Button, Cursor, Geometry, Panel, Screen};
-use super::{Failure, only_one};
 use crate::core::app::App;
 use crate::core::lang::t;
 use smithay_client_toolkit::compositor::{CompositorHandler, CompositorState, FrameCallbackData, Region};
@@ -28,9 +28,9 @@ use std::os::fd::AsFd;
 use std::time::{Duration, Instant};
 use tokio::io::{Interest, unix::AsyncFd};
 use wayland_client::backend::WaylandError;
-use wayland_client::globals::registry_queue_init;
+use wayland_client::globals::{GlobalList, registry_queue_init};
 use wayland_client::protocol::{wl_output, wl_pointer, wl_seat, wl_shm, wl_surface::WlSurface};
-use wayland_client::{Connection, Dispatch, QueueHandle, WEnum};
+use wayland_client::{Connection, Dispatch, EventQueue, QueueHandle, WEnum};
 use wayland_protocols::ext::background_effect::v1::client::ext_background_effect_manager_v1::{
     self as effect_manager, ExtBackgroundEffectManagerV1,
 };
@@ -101,16 +101,29 @@ async fn has_lens(bus: &zbus::Connection) -> bool {
     }
 }
 
-pub async fn run(pinned: Option<String>) -> Result<(), Failure> {
-    let bus = only_one().await?;
-    let lens = has_lens(&bus).await;
+/// Ligação com um ambiente que deixa a janela flutuar.
+pub struct Desk {
+    conn: Connection,
+    globals: GlobalList,
+    queue: EventQueue<Window>,
+    layers: LayerShell,
+}
+
+pub fn connect() -> Result<Desk, Failure> {
     let conn = Connection::connect_to_env()
-        .map_err(|_| t("Não achei um ambiente Wayland. No terminal, use: verso --terminal"))?;
-    let (globals, mut queue) = registry_queue_init(&conn)?;
+        .map_err(|_| t("Não achei um ambiente Wayland / X11. No terminal, use: verso --terminal"))?;
+    let (globals, queue) = registry_queue_init(&conn)?;
     let qh = queue.handle();
     let layers = LayerShell::bind(&globals, &qh).map_err(|_| {
         t("Este ambiente não permite janelas flutuantes de aplicativos (falta layer-shell). Use: verso --terminal")
     })?;
+    Ok(Desk { conn, globals, queue, layers })
+}
+
+pub async fn run(pinned: Option<String>, bus: &zbus::Connection, desk: Desk) -> Result<(), Failure> {
+    let Desk { conn, globals, mut queue, layers } = desk;
+    let qh = queue.handle();
+    let lens = has_lens(bus).await;
     let shm = Shm::bind(&globals, &qh)?;
     let (app, mut events) = App::new(super::BEHIND, pinned)?;
     let mut win = Window {
@@ -187,7 +200,7 @@ impl Window {
             let i = self.outputs.info(o);
             let (x, y) = i.as_ref().and_then(|i| i.logical_position).unwrap_or((0, 0));
             let (w, h) = i.as_ref().and_then(|i| i.logical_size).unwrap_or((1920, 1080));
-            Screen { name: i.and_then(|i| i.name).unwrap_or_default(), x, y, w, h }
+            Screen { name: i.and_then(|i| i.name).unwrap_or_default(), x, y, w, h, whole: (x, y, w, h) }
         };
         self.panel.screens = self.outputs.outputs().map(|o| screen(&o)).collect();
         let at = self.panel.chosen()?;
@@ -195,7 +208,14 @@ impl Window {
     }
 
     fn layer(&self) -> Layer {
-        if self.panel.app.settings.now.janela.sempre_visivel { Layer::Overlay } else { Layer::Bottom }
+        let j = &self.panel.app.settings.now.janela;
+        match (j.sempre_visivel, j.esconder_tela_cheia) {
+            _ if self.panel.full() => Layer::Overlay,
+            // Nesta camada, um programa em tela cheia cobre a janela.
+            (true, true) => Layer::Top,
+            (true, false) => Layer::Overlay,
+            (false, _) => Layer::Bottom,
+        }
     }
 
     fn open(
@@ -237,6 +257,10 @@ impl Window {
         if !self.panel.dirty {
             return Ok(());
         }
+        if self.panel.concealed() {
+            (self.seen, self.input, self.old) = (None, None, None);
+            return Ok(());
+        }
         let Some((output, screen)) = self.screens() else { return Ok(()) };
         let g = self.panel.fitted(&screen);
         if self.seen.as_ref().is_none_or(|s| s.output != output) {
@@ -249,7 +273,7 @@ impl Window {
             self.panel.forget_press();
             self.input = Some(self.open(qh, &output, g, false)?);
         }
-        let layer = self.layer();
+        let layer = (self.layer(), self.panel.full());
         if !dragging && let Some(s) = &mut self.input {
             s.place(g, layer);
             if s.configured && s.drawn != Some(s.size) {
@@ -271,7 +295,9 @@ impl Window {
         let (w, h) = s.size;
         if let Some(e) = &s.effect {
             let region = Region::new(&self.compositor)?;
-            if set.liquid_glass && self.lens {
+            if self.panel.full() {
+                // Fundo próprio, sem nada para desfocar.
+            } else if set.liquid_glass && self.lens {
                 // Fora da janela o desfoque comum não faz nada; para o efeito
                 // `verso_vidro` é o sinal de agir, com o raio dos cantos.
                 let r = set.raio() as i32;
@@ -333,8 +359,10 @@ fn button(code: u32) -> Option<Button> {
 }
 
 impl Surface {
-    fn place(&mut self, g: Geometry, layer: Layer) {
+    fn place(&mut self, g: Geometry, (layer, full): (Layer, bool)) {
         self.layer.set_layer(layer);
+        // Em tela cheia, passa por cima das barras do sistema.
+        self.layer.set_exclusive_zone(if full { -1 } else { 0 });
         self.layer.set_margin(0, 0, g.y, g.x);
         if self.asked != (g.w, g.h) {
             self.asked = (g.w, g.h);

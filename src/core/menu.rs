@@ -1,8 +1,9 @@
 //! Menus que o terminal e a janela desenham do mesmo jeito.
 
-use super::app::App;
-use super::lang::t;
-use super::settings::Item;
+use super::app::{App, Order};
+use super::lang::{t, tf};
+use super::settings::{Item, Topic};
+use super::startup;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -31,7 +32,12 @@ impl App {
     /// Os ajustes que fazem sentido agora.
     fn items(&self) -> Vec<Item> {
         let mut all = Item::shown(&self.settings.now);
-        all.retain(|i| *i != Item::AtrasoMusica || self.player.is_some());
+        all.retain(|i| match i {
+            Item::AtrasoMusica => self.player.is_some(),
+            Item::TelaCheia => self.full.is_some(),
+            _ => true,
+        });
+        all.retain(|i| i.topic() == self.topic);
         all
     }
 
@@ -44,6 +50,18 @@ impl App {
         };
         self.menu = (!open).then_some(Menu { kind, selected });
         self.hush();
+    }
+
+    /// O assunto na tela, quando são os ajustes.
+    pub fn menu_topic(&self) -> Option<Topic> {
+        self.menu.filter(|m| m.kind == Kind::Settings).map(|_| self.topic)
+    }
+
+    pub fn turn_topic(&mut self, dir: i32) {
+        if self.menu_topic().is_some() {
+            self.topic = self.topic.turn(dir);
+            self.menu = Some(Menu { kind: Kind::Settings, selected: 0 });
+        }
     }
 
     /// Volta ao menu de onde este saiu, ou fecha.
@@ -81,6 +99,10 @@ impl App {
                         current: false,
                         action: true,
                     },
+                    Item::TelaCheia => {
+                        let value = if self.full == Some(true) { t("ligado") } else { t("desligado") };
+                        Row { label: i.label(), value: value.into(), current: false, action: false }
+                    }
                     Item::Sair => Row { label: i.label(), value: String::new(), current: false, action: true },
                     _ => Row { label: i.label(), value: self.settings.now.value(i), current: false, action: false },
                 })
@@ -125,10 +147,15 @@ impl App {
                 Some(Item::Procurar) => self.ask_update(),
                 Some(Item::Fontes) => self.toggle_menu(Kind::Providers),
                 Some(Item::AtrasoMusica) => {
-                    self.change_offset(0.1 * f64::from(dir));
                     // O valor já aparece no menu; um erro ao salvar, não.
-                    if self.message().is_some_and(|m| m.starts_with("Atraso")) {
+                    if self.change_offset(0.1 * f64::from(dir)) {
                         self.hush();
+                    }
+                }
+                Some(Item::TelaCheia) => self.on_order(Order::Full),
+                Some(Item::AbrirComSistema) => {
+                    if let Err(e) = startup::set(!startup::on()) {
+                        self.say(tf("Não consegui mudar a abertura automática: {}", &[&e]));
                     }
                 }
                 Some(Item::Sair) => self.quit = true,

@@ -8,6 +8,8 @@ Chrome... Feito em Rust.
 
 - Segue sozinho a fonte que começou a tocar por último, ou só a que você fixar.
 - Letra fora de sincronia? Um clique troca a fonte; a escolha fica salva por música.
+- Tradução opcional embaixo de cada verso (vem desligada).
+- Tela cheia: aponte para a capa e clique nas setas.
 - Clique num verso para pular até ele (se o player permitir).
 - Karaokê palavra por palavra, quando a letra tem esses tempos.
 - Cor de destaque tirada da capa, sempre com contraste verificado.
@@ -53,8 +55,8 @@ nunca). Para procurar na hora: ajustes → *Procurar atualizações*, ou
 
 ### Janela
 
-Precisa de Wayland com layer-shell: KDE Plasma, Sway, Hyprland, niri, COSMIC...
-No GNOME e no X11, use o terminal.
+No Linux, abre direto no Wayland com layer-shell (KDE Plasma, Sway, Hyprland,
+niri, COSMIC...) e pelo X11 no GNOME e nos ambientes X11.
 
 | Mouse | Ação |
 |---|---|
@@ -88,7 +90,8 @@ nos outros terminais.
 
 ## Configurar
 
-Quase tudo está nos ajustes (botão ou tecla `c`) e no arquivo comentado
+Quase tudo está nos ajustes (botão ou tecla `c`), divididos em quatro assuntos
+(troque pelas setas, ou com `Tab` no terminal), e no arquivo comentado
 `~/.config/verso/config.toml`, que vale assim que é salvo: tela, posição,
 liquid glass, opacidade, fundo fosco, cantos, cor de fundo, letra, cor, atraso padrão, ordem
 das fontes de letra e players a ignorar.
@@ -140,6 +143,7 @@ de um terminal, usa o terminal. O arquivo de ajustes fica em
 Para achar a letra, título, artista, álbum e duração da música são enviados a
 serviços de letras na internet. A busca por atualizações consulta o GitHub e
 envia só a versão do programa. As duas coisas podem ser desligadas nos ajustes.
+A *Tradução embaixo da letra* vem desligada; ligada, envia a letra ao Google Tradutor.
 Contas e endereços próprios ficam em `~/.config/lyricsmpris/config.toml`
 (veja `crates/lyricsmpris/README.md`).
 

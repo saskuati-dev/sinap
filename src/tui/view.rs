@@ -15,6 +15,8 @@ use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Hit {
+    /// Assunto anterior ou seguinte dos ajustes.
+    Topic(i32),
     Previous,
     Toggle,
     Next,
@@ -252,7 +254,20 @@ fn menu(f: &mut Frame, app: &App, area: Rect, accent: Color, out: &mut Layout) {
         let back = Rect { width: 3.min(area.width), ..row(area, 0) };
         f.render_widget(Span::styled(" ‹", Style::new().fg(DIM)), back);
         out.hits.push((back, Hit::Back));
-        Rect { y: area.y + 1, height: area.height - 1, ..area }
+        let mut top = 1;
+        if let Some(now) = app.menu_topic() {
+            // ‹ Aparência ›: cada metade da linha leva para um lado.
+            let line = row(area, 1);
+            f.render_widget(
+                Line::styled(format!("‹ {} ›", now.label()), Style::new().fg(TEXT).bold()).centered(),
+                line,
+            );
+            let half = line.width / 2;
+            out.hits.push((Rect { width: half, ..line }, Hit::Topic(-1)));
+            out.hits.push((Rect { x: line.x + half, width: line.width - half, ..line }, Hit::Topic(1)));
+            top = 2;
+        }
+        Rect { y: area.y + top, height: area.height - top, ..area }
     } else {
         area
     };
@@ -298,7 +313,14 @@ fn lyrics(f: &mut Frame, app: &App, o: &Options, area: Rect, accent: Color, out:
     let center = (active.map_or(0, |i| i as isize) + o.scroll).clamp(0, last) as usize;
     let height = usize::from(area.height);
     let width = usize::from(area.width.saturating_sub(2));
-    let shape = |i: usize| wrap(tokens(&lines[i], active == Some(i), app.settings.now.letra.karaoke, t, accent), width);
+    let shape = |i: usize| {
+        let mut rows = wrap(tokens(&lines[i], active == Some(i), app.settings.now.letra.karaoke, t, accent), width);
+        if let Some(t) = app.translation(i) {
+            let c = if active == Some(i) { TEXT } else { Color::Rgb(100, 100, 100) };
+            rows.extend(wrap(plain(t, Style::new().fg(c).italic()), width));
+        }
+        rows
+    };
 
     // O verso central no meio; os outros preenchem para cima e para baixo.
     let mid = shape(center);
