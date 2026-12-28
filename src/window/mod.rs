@@ -20,6 +20,10 @@ pub use windows::{complain, run};
 /// garante a leitura é a sombra do texto.
 const BEHIND: [u8; 3] = [51; 3];
 
+/// Quem tem este nome no barramento é a janela aberta.
+#[cfg(unix)]
+const BUS_NAME: &str = "io.github.saskuati_dev.Verso";
+
 type Failure = Box<dyn std::error::Error>;
 
 /// Garante uma janela só; vale enquanto o valor devolvido existir.
@@ -27,8 +31,8 @@ type Failure = Box<dyn std::error::Error>;
 async fn only_one() -> Result<zbus::Connection, Failure> {
     let bus = zbus::Connection::session().await?;
     let flags = zbus::fdo::RequestNameFlags::DO_NOT_QUEUE;
-    match bus.request_name_with_flags("io.github.saskuati_dev.Verso", flags).await {
+    match bus.request_name_with_flags(BUS_NAME, flags).await {
         Ok(_) => Ok(bus),
-        Err(_) => Err("A janela do verso já está aberta.".into()),
+        Err(_) => Err(crate::core::lang::t("A janela do verso já está aberta.").into()),
     }
 }

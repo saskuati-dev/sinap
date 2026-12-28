@@ -33,8 +33,8 @@ autor: *Mais informações → Executar assim mesmo*.
 ### Atualizações
 
 O `.exe`, o AppImage e o binário solto se atualizam sozinhos: ao abrir e uma vez
-por dia, o verso consulta o GitHub, baixa a versão nova, confere e troca o
-arquivo; ela vale na próxima vez que abrir. Instalado por `.deb`, `.rpm` ou
+por dia, o verso consulta o GitHub, baixa a versão nova, confere, troca o
+arquivo e reabre sozinho já atualizado. Instalado por `.deb`, `.rpm` ou
 pacote do Arch, ele só avisa. Para mudar, use os ajustes (sozinho, só avisar ou
 nunca). Para procurar na hora: ajustes → *Procurar atualizações*, ou
 `verso --atualizar`.
@@ -92,6 +92,11 @@ Quase tudo está nos ajustes (botão ou tecla `c`) e no arquivo comentado
 `~/.config/verso/config.toml`, que vale assim que é salvo: tela, posição,
 liquid glass, opacidade, fundo fosco, cantos, cor de fundo, letra, cor, atraso padrão, ordem
 das fontes de letra e players a ignorar.
+
+### Idioma
+
+O verso segue o idioma do sistema e existe em português, inglês, espanhol, francês,
+alemão, italiano, japonês, coreano, chinês e russo. Para trocar: ajustes → *Idioma*.
 
 ### Liquid glass
 

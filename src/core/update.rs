@@ -1,5 +1,6 @@
 //! Atualização pelo GitHub: procura a última versão, baixa, confere e troca o programa.
 
+use super::lang::{t, tf};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
@@ -53,11 +54,11 @@ pub enum Outcome {
 impl Outcome {
     pub fn text(&self) -> String {
         match self {
-            Self::Latest => format!("Você já tem a última versão ({CURRENT})"),
-            Self::Installed(v) => format!("Verso {v} instalado. Vale quando abrir de novo"),
+            Self::Latest => tf("Você já tem a última versão ({})", &[&CURRENT]),
+            Self::Installed(v) => tf("Verso {} instalado. Vale quando abrir de novo", &[v]),
             Self::Available(v) => match install() {
-                Install::System => format!("Verso {v} disponível em {REPO}releases"),
-                _ => format!("Verso {v} disponível. Instale pelos ajustes"),
+                Install::System => tf("Verso {} disponível em {}", &[v, &format!("{REPO}releases")]),
+                _ => tf("Verso {} disponível. Instale pelos ajustes", &[v]),
             },
         }
     }
@@ -65,6 +66,47 @@ impl Outcome {
 
 /// Versão já instalada por este processo, que continua rodando a antiga.
 static DONE: OnceLock<String> = OnceLock::new();
+/// O arquivo trocado: depois da troca, o sistema já não sabe dizer qual é.
+static TARGET: OnceLock<PathBuf> = OnceLock::new();
+/// Avisa a versão nova de que ela foi aberta por uma atualização.
+const REOPENED: &str = "VERSO_REABERTO";
+
+/// Recado da versão nova ao abrir.
+pub fn updated() -> String {
+    tf("Verso atualizado para a versão {}", &[&CURRENT])
+}
+
+pub fn reopened() -> bool {
+    std::env::var_os(REOPENED).is_some()
+}
+
+/// Se este processo se atualizou, abre a versão nova no lugar dele, com os mesmos argumentos.
+#[cfg(unix)]
+pub fn reopen(_window: bool) -> std::io::Result<()> {
+    use std::os::unix::process::CommandExt;
+    let Some(new) = TARGET.get() else { return Ok(()) };
+    Err(std::process::Command::new(new).args(std::env::args_os().skip(1)).env(REOPENED, "1").exec())
+}
+
+/// Se este processo se atualizou, abre a versão nova, com os mesmos argumentos.
+#[cfg(windows)]
+pub fn reopen(window: bool) -> std::io::Result<()> {
+    use std::os::windows::process::CommandExt;
+    use std::process::{Command, Stdio};
+    const DETACHED_PROCESS: u32 = 8;
+    let Some(new) = TARGET.get() else { return Ok(()) };
+    let mut c = Command::new(new);
+    c.args(std::env::args_os().skip(1)).env(REOPENED, "1");
+    if !window {
+        // O terminal continua sendo deste processo: espera o novo acabar.
+        return c.status().map(drop);
+    }
+    if !std::env::args_os().any(|a| a == "--janela") {
+        c.arg("--janela");
+    }
+    c.creation_flags(DETACHED_PROCESS).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    c.spawn().map(drop)
+}
 
 fn numbers(v: &str) -> Option<Vec<u64>> {
     v.split('.').map(|n| n.parse().ok()).collect()
@@ -116,13 +158,13 @@ fn client() -> Result<reqwest::Client, String> {
 }
 
 async fn download(c: &reqwest::Client, url: &str) -> Result<Vec<u8>, String> {
-    let why = |e: reqwest::Error| format!("Não consegui baixar a atualização: {}", e.without_url());
+    let why = |e: reqwest::Error| tf("Não consegui baixar a atualização: {}", &[&e.without_url()]);
     let mut r = c.get(url).send().await.and_then(|r| r.error_for_status()).map_err(why)?;
     let mut out = vec![];
     while let Some(chunk) = r.chunk().await.map_err(why)? {
         out.extend_from_slice(&chunk);
         if out.len() > MAX_BYTES {
-            return Err("O arquivo da atualização é grande demais".into());
+            return Err(t("O arquivo da atualização é grande demais").into());
         }
     }
     Ok(out)
@@ -150,16 +192,16 @@ fn unpack(gz: &[u8]) -> Result<Vec<u8>, String> {
         }
         Ok(None)
     };
-    read().map_err(|e| e.to_string())?.ok_or("O pacote baixado não tem o programa".into())
+    read().map_err(|e| e.to_string())?.ok_or(t("O pacote baixado não tem o programa").into())
 }
 
 /// Grava ao lado, confere que abre e só então troca.
 fn replace(target: &Path, bytes: &[u8], version: &str) -> Result<(), String> {
-    let dir = target.parent().ok_or("Pasta inválida")?;
+    let dir = target.parent().ok_or(t("Pasta inválida"))?;
     let ext = if cfg!(windows) { ".exe" } else { "" };
     let new = dir.join(format!(".verso-{}-novo{ext}", std::process::id()));
     let run = || -> Result<(), String> {
-        let text = |e: std::io::Error| format!("Não consegui instalar a atualização: {e}");
+        let text = |e: std::io::Error| tf("Não consegui instalar a atualização: {}", &[&e]);
         {
             let mut f = std::fs::File::create(&new).map_err(text)?;
             std::io::Write::write_all(&mut f, bytes).map_err(text)?;
@@ -169,7 +211,7 @@ fn replace(target: &Path, bytes: &[u8], version: &str) -> Result<(), String> {
         std::fs::set_permissions(&new, std::os::unix::fs::PermissionsExt::from_mode(0o755)).map_err(text)?;
         let out = std::process::Command::new(&new).arg("--version").output().map_err(text)?;
         if String::from_utf8_lossy(&out.stdout).trim() != format!("verso {version}") {
-            return Err("A versão nova não abre neste computador; mantive a atual".into());
+            return Err(t("A versão nova não abre neste computador; mantive a atual").into());
         }
         // O Windows não deixa sobrescrever um programa aberto, mas deixa renomear.
         #[cfg(windows)]
@@ -204,10 +246,53 @@ pub fn clean() {
     }
 }
 
+/// `verso-0.4.0-x86_64_<32 dígitos>.AppImage`: cópia que o AppImageLauncher guardou.
+#[cfg(unix)]
+fn launcher_copy(p: &Path) -> bool {
+    let name = p.file_name().and_then(|n| n.to_str()).and_then(|n| n.strip_suffix(".AppImage"));
+    name.and_then(|n| n.strip_prefix("verso-")?.rsplit_once('_'))
+        .is_some_and(|(_, sum)| sum.len() == 32 && sum.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+/// O AppImageLauncher guarda cada versão aberta sem tirar a anterior. Quando este programa é uma
+/// dessas cópias, apaga as mais velhas ao lado e os atalhos delas.
+#[cfg(unix)]
+pub fn clean() {
+    if let Install::Whole(me) = install()
+        && launcher_copy(&me)
+    {
+        remove_older(&me, dirs::data_dir().map(|d| d.join("applications")).as_deref());
+    }
+}
+
+#[cfg(unix)]
+fn remove_older(me: &Path, shortcuts: Option<&Path>) {
+    let files = |d: &Path| std::fs::read_dir(d).into_iter().flatten().flatten().map(|e| e.path()).collect::<Vec<_>>();
+    for old in me.parent().map(files).unwrap_or_default() {
+        if old == me || !launcher_copy(&old) {
+            continue;
+        }
+        // O nome não basta: uma cópia antiga pode ter se atualizado sozinha.
+        let Ok(out) = std::process::Command::new(&old).arg("--version").output() else { continue };
+        let said = String::from_utf8_lossy(&out.stdout);
+        let Some(v) = said.trim().strip_prefix("verso ") else { continue };
+        if numbers(v).is_none() || newer(v, CURRENT) || std::fs::remove_file(&old).is_err() {
+            continue;
+        }
+        for s in shortcuts.map(files).unwrap_or_default() {
+            let ours = s.extension().is_some_and(|x| x == "desktop")
+                && std::fs::read_to_string(&s).is_ok_and(|t| t.contains(&*old.to_string_lossy()));
+            if ours {
+                let _ = std::fs::remove_file(s);
+            }
+        }
+    }
+}
+
 /// Procura a última versão e, com `apply`, instala.
 pub async fn check(apply: bool) -> Result<Outcome, String> {
     let c = client()?;
-    let why = |e: reqwest::Error| format!("Não consegui procurar atualizações: {}", e.without_url());
+    let why = |e: reqwest::Error| tf("Não consegui procurar atualizações: {}", &[&e.without_url()]);
     let r = c.get(API).send().await.and_then(|r| r.error_for_status()).map_err(why)?;
     let body = r.text().await.map_err(why)?;
     let release: Release = serde_json::from_str(&body).map_err(|e| e.to_string())?;
@@ -226,15 +311,16 @@ pub async fn check(apply: bool) -> Result<Outcome, String> {
         let a = release.assets.iter().find(|a| a.name == n);
         a.map(|a| a.browser_download_url.as_str())
             .filter(|u| TESTING || u.starts_with(REPO))
-            .ok_or(format!("A versão {v} não tem o arquivo {n}"))
+            .ok_or(tf("A versão {} não tem o arquivo {}", &[&v, &n]))
     };
     let sums = String::from_utf8_lossy(&download(&c, url("SHA256SUMS")?).await?).into_owned();
-    let want = expected_sum(&sums, &name).ok_or("A versão nova não tem a soma de verificação")?.to_string();
+    let want = expected_sum(&sums, &name).ok_or(t("A versão nova não tem a soma de verificação"))?.to_string();
     let bytes = download(&c, url(&name)?).await?;
     let version = v.clone();
+    let file = target.clone();
     tokio::task::spawn_blocking(move || {
         if hex(&Sha256::digest(&bytes)) != want {
-            return Err("O arquivo baixado veio corrompido; mantive a versão atual".to_string());
+            return Err(t("O arquivo baixado veio corrompido; mantive a versão atual").to_string());
         }
         let bytes = if packed { unpack(&bytes)? } else { bytes };
         replace(&target, &bytes, &version)
@@ -242,6 +328,7 @@ pub async fn check(apply: bool) -> Result<Outcome, String> {
     .await
     .map_err(|e| e.to_string())??;
     let _ = DONE.set(v.clone());
+    let _ = TARGET.set(file);
     Ok(Outcome::Installed(v))
 }
 
@@ -256,6 +343,33 @@ mod tests {
         assert!(!newer("0.2.0", "0.2.0"));
         assert!(!newer("0.1.9", "0.2.0"));
         assert!(!newer("1.0-beta", "0.2.0"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn removes_only_older_launcher_copies() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("verso-copias-{}", std::process::id()));
+        let links = dir.join("atalhos");
+        std::fs::create_dir_all(&links).unwrap();
+        let put = |name: String, says: &str| {
+            let f = dir.join(name);
+            std::fs::write(&f, format!("#!/bin/sh\necho {says}\n")).unwrap();
+            std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o755)).unwrap();
+            f
+        };
+        let copy = |v: &str, c: &str| format!("verso-{v}-x86_64_{}.AppImage", c.repeat(32));
+        let me = put(copy(CURRENT, "a"), "nada");
+        let old = put(copy("0.1.0", "b"), "verso 0.1.0");
+        let updated = put(copy("0.1.0", "c"), "verso 999.0.0");
+        let strange = put(copy("0.1.0", "d"), "outra coisa");
+        let loose = put("verso-0.1.0-x86_64.AppImage".into(), "verso 0.1.0");
+        std::fs::write(links.join("velho.desktop"), format!("Exec={}", old.display())).unwrap();
+        std::fs::write(links.join("outro.desktop"), "Exec=firefox").unwrap();
+        remove_older(&me, Some(&links));
+        assert!(!old.exists() && !links.join("velho.desktop").exists());
+        assert!([&me, &updated, &strange, &loose, &links.join("outro.desktop")].iter().all(|f| f.exists()));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

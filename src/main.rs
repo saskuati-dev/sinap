@@ -4,10 +4,10 @@ mod qobuz;
 mod tui;
 mod window;
 
-use clap::Parser;
+use clap::{CommandFactory, FromArgMatches, Parser};
+use core::lang::{t, tf};
 use std::io::IsTerminal;
 
-/// Letra, capa e controles para qualquer player.
 #[derive(Parser)]
 #[command(version, about)]
 struct Args {
@@ -42,18 +42,26 @@ fn drop_own_console() -> bool {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let args = Args::parse();
+    core::lang::set(&core::settings::language());
+    let about = t(env!("CARGO_PKG_DESCRIPTION")).to_string();
+    let command = Args::command().about(about).mut_args(|a| {
+        let help = a.get_help().map(ToString::to_string).unwrap_or_default();
+        a.help(t(&help).to_string())
+    });
+    let args = Args::from_arg_matches(&command.get_matches())?;
     if args.atualizar {
         println!("{}", core::update::check(true).await?.text());
         return Ok(());
     }
     #[cfg(windows)]
     core::update::clean();
+    #[cfg(unix)]
+    tokio::task::spawn_blocking(core::update::clean);
     #[cfg(windows)]
     {
         let clicked = std::env::args_os().len() == 1 && (!std::io::stdout().is_terminal() || drop_own_console());
         if clicked {
-            let r = window::run(None).await;
+            let r = window::run(None).await.and_then(|()| Ok(core::update::reopen(true)?));
             if let Err(e) = &r {
                 window::complain(&e.to_string());
             }
@@ -67,11 +75,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let players = core::players::list().await;
     if args.fontes {
         for p in &players {
-            let state = if p.playing { "tocando" } else { "parado" };
+            let state = if p.playing { t("tocando") } else { t("parado") };
             println!("{} [{state}] {} - {} ({})", p.identity, p.artist, p.title, p.service);
         }
         if players.is_empty() {
-            println!("Nenhum player aberto.");
+            println!("{}", t("Nenhum player aberto."));
         }
         return Ok(());
     }
@@ -81,13 +89,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let found = players
                 .iter()
                 .find(|p| p.service.to_lowercase().contains(&wanted) || p.identity.to_lowercase().contains(&wanted));
-            Some(found.ok_or(format!("Nenhuma fonte aberta com \"{f}\". Veja: verso --fontes"))?.service.clone())
+            // Depois de uma atualização, o player pode já ter fechado: segue sem fixar.
+            if found.is_none() && core::update::reopened() {
+                None
+            } else {
+                Some(found.ok_or(tf("Nenhuma fonte aberta com \"{}\". Veja: verso --fontes", &[&f]))?.service.clone())
+            }
         }
         None => None,
     };
-    if args.janela || !(args.terminal || std::io::stdout().is_terminal()) {
-        window::run(pinned).await
+    let window = args.janela || !(args.terminal || std::io::stdout().is_terminal());
+    if window {
+        window::run(pinned).await?;
     } else {
-        tui::run(pinned).await
+        tui::run(pinned).await?;
     }
+    Ok(core::update::reopen(window)?)
 }

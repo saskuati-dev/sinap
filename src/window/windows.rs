@@ -7,12 +7,13 @@ use super::Failure;
 use super::backdrop::Backdrop;
 use super::panel::{Button, Cursor, Panel, Screen};
 use crate::core::app::App;
+use crate::core::lang::t;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering::Relaxed};
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 use windows::Win32::Foundation::{
-    COLORREF, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM,
+    COLORREF, CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM,
 };
 use windows::Win32::Graphics::Gdi::{
     AC_SRC_ALPHA, AC_SRC_OVER, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BLENDFUNCTION, CreateCompatibleDC,
@@ -219,7 +220,7 @@ impl Window {
             // Ao abrir já ligado, quem ligou já sabe.
             if self.shown && !self.told && matches!(self.behind, Behind::On(_)) {
                 self.told = true;
-                p.app.say("Com o vidro, o verso não aparece em prints e gravações");
+                p.app.say(t("Com o vidro, o verso não aparece em prints e gravações"));
             }
         }
         if let Behind::On(b) = &mut self.behind {
@@ -333,11 +334,11 @@ fn smooth(on: bool, now: &mut bool) {
 }
 
 pub async fn run(pinned: Option<String>) -> Result<(), Failure> {
-    // SAFETY: o nome é constante; o mutex fica aberto até o programa sair.
-    let _one = unsafe {
+    // SAFETY: o nome é constante; o mutex fica aberto até a janela fechar.
+    let one = unsafe {
         let m = CreateMutexW(None, false, w!("verso-janela"))?;
         if GetLastError() == ERROR_ALREADY_EXISTS {
-            return Err("A janela do verso já está aberta.".into());
+            return Err(t("A janela do verso já está aberta.").into());
         }
         m
     };
@@ -370,8 +371,10 @@ pub async fn run(pinned: Option<String>) -> Result<(), Failure> {
             last = Instant::now();
             win.draw(&mut p)?;
         }
-        if p.quit {
+        if p.quit || p.app.quit {
             smooth(false, &mut fine);
+            // SAFETY: `one` não é mais usado. Solta já, para a versão nova poder abrir.
+            let _ = unsafe { CloseHandle(one) };
             return Ok(());
         }
         smooth(p.dirty, &mut fine);

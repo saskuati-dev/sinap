@@ -34,4 +34,5 @@ desligadas = []         # fontes que não devem ser consultadas
 ignorar = []            # players a ignorar, ex.: ["firefox"]
 
 [programa]
+idioma = "auto"         # "auto" (o do sistema), "pt", "en", "es", "fr", "de", "it", "ja", "ko", "zh" ou "ru"
 atualizar = "sozinho"   # "sozinho", "avisar" ou "nunca"; consulta o GitHub uma vez por dia

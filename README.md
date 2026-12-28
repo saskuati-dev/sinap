@@ -4,8 +4,7 @@ Synced lyrics, cover art and controls in a **floating window** or in your
 terminal, for **any media player** on Linux and Windows: Spotify, VLC, mpv,
 Firefox, Chrome... Written in Rust.
 
-[Português](README.pt-BR.md) · The app's interface is in Brazilian Portuguese;
-this page gives the labels you will see.
+[Português](README.pt-BR.md)
 
 - Follows whatever started playing last, or only the source you pin.
 - Lyrics out of sync? One click switches the lyrics source, and the choice is
@@ -36,10 +35,10 @@ The `.exe` is not signed, so Windows may warn that it does not know the author:
 
 The `.exe`, the AppImage and the standalone binary update themselves: on start
 and once a day, verso asks GitHub for a newer version, downloads it, verifies it
-and replaces the file. The new version is used the next time you open it. When
+replaces the file and reopens itself in the new version. When
 installed from a `.deb`, `.rpm` or Arch package, it only tells you. You can
-change this in the settings (*Atualizar o verso*: automatic, notify only or
-never). To check right away, use *Procurar atualizações* in the settings or run
+change this in the settings (*Update verso*: automatic, notify only or
+never). To check right away, use *Check for updates* in the settings or run
 `verso --atualizar`.
 
 ### From source
@@ -95,6 +94,11 @@ Almost everything is in the settings (button or `c` key) and in the commented
 file `~/.config/verso/config.toml`, applied as soon as you save it: monitor,
 position, liquid glass, opacity, blur, corners, background color, text, color, default delay, order
 of the lyrics sources and players to ignore.
+
+### Language
+
+verso follows the system language and is available in Portuguese, English, Spanish,
+French, German, Italian, Japanese, Korean, Chinese and Russian. Change it in *Language*, in the settings.
 
 ### Liquid glass
 

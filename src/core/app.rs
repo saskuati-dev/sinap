@@ -3,6 +3,7 @@
 use super::color::{self, Rgb};
 use super::cover;
 use super::engine::Engine;
+use super::lang::{t, tf};
 use super::menu::Menu;
 use super::players::{self, Player, Selector};
 use super::settings::{Atualizar, Item, Settings, Store};
@@ -114,6 +115,9 @@ impl App {
             tx,
         };
         app.recolor();
+        if update::reopened() {
+            app.message = Some((update::updated(), Instant::now() + UPDATE_NOTICE));
+        }
         if let Some(p) = problem {
             app.say(p);
         }
@@ -237,6 +241,8 @@ impl App {
             }
             Err(e) => e.clone(),
         };
+        // A versão nova abre no lugar desta.
+        self.quit |= matches!(r, Ok(update::Outcome::Installed(_)));
         // Sem ninguém ter pedido, só interessa o que mudou; falha de rede tenta amanhã.
         if asked || matches!(r, Ok(update::Outcome::Installed(_) | update::Outcome::Available(_))) {
             self.message = Some((text, Instant::now() + UPDATE_NOTICE));
@@ -246,10 +252,10 @@ impl App {
     /// Linha de atualização nos ajustes.
     pub fn update_row(&self) -> (String, String) {
         let label = match &self.available {
-            Some(v) if update::can_install() => format!("Instalar a versão {v}"),
+            Some(v) if update::can_install() => tf("Instalar a versão {}", &[v]),
             _ => Item::Procurar.label(),
         };
-        let value = if self.updating { "procurando…".into() } else { self.settings.now.value(Item::Procurar) };
+        let value = if self.updating { t("procurando…").into() } else { self.settings.now.value(Item::Procurar) };
         (label, value)
     }
 
@@ -318,7 +324,8 @@ impl App {
         let (service, tx) = (p.service.clone(), self.tx.clone());
         tokio::spawn(async move {
             if let Err(e) = players::command(&service, member).await {
-                let _ = tx.send(Event::Error(format!("O player recusou: {e}"))).await;
+                let text = tf("O player recusou: {}", &[&e]);
+                let _ = tx.send(Event::Error(text)).await;
             }
             let _ = tx.send(Event::Players(players::list().await)).await;
         });
@@ -327,7 +334,7 @@ impl App {
     pub fn seek_to(&mut self, to: f64) {
         let Some(p) = self.player.clone() else { return };
         if !p.can_seek {
-            self.say(format!("{} não permite pular", p.identity));
+            self.say(tf("{} não permite pular", &[&p.identity]));
             return;
         }
         let from = self.position();
@@ -336,7 +343,8 @@ impl App {
         let tx = self.tx.clone();
         tokio::spawn(async move {
             if let Err(e) = players::seek(&p, from, to).await {
-                let _ = tx.send(Event::Error(format!("Não deu para pular: {e}"))).await;
+                let text = tf("Não deu para pular: {}", &[&e]);
+                let _ = tx.send(Event::Error(text)).await;
             }
         });
     }
@@ -354,14 +362,14 @@ impl App {
 
     fn save_song(&mut self) -> Result<(), String> {
         let Some(p) = &self.player else { return Ok(()) };
-        self.songs.set(&p.artist, &p.title, self.song.clone()).map_err(|e| format!("Não consegui salvar: {e}"))
+        self.songs.set(&p.artist, &p.title, self.song.clone()).map_err(|e| tf("Não consegui salvar: {}", &[&e]))
     }
 
     pub fn change_offset(&mut self, by: f64) {
         // Somar zero troca o -0,0 por 0,0.
         self.song.atraso = (((self.song.atraso + by) * 10.0).round() / 10.0).clamp(-30.0, 30.0) + 0.0;
         let r = self.save_song();
-        self.say(r.err().unwrap_or(format!("Atraso desta música: {}", self.song_delay())));
+        self.say(r.err().unwrap_or(tf("Atraso desta música: {}", &[&self.song_delay()])));
     }
 
     pub fn song_delay(&self) -> String {
@@ -392,7 +400,7 @@ impl App {
         match r {
             Err(e) => self.say(e),
             // Com o menu aberto a própria lista mostra a escolha.
-            Ok(()) if self.menu.is_none() => self.say(format!("Letra: {name} (versão {} de {total})", at + 1)),
+            Ok(()) if self.menu.is_none() => self.say(tf("Letra: {} (versão {} de {})", &[&name, &(at + 1), &total])),
             Ok(()) => {}
         }
     }
@@ -417,7 +425,7 @@ impl App {
         let (one, at) = self.distinct_sources();
         let n = one.len() as isize;
         if n < 2 {
-            self.say(if n == 1 { "Só uma fonte tem esta letra" } else { "Nenhuma letra encontrada ainda" });
+            self.say(if n == 1 { t("Só uma fonte tem esta letra") } else { t("Nenhuma letra encontrada ainda") });
             return;
         }
         let next = one[(at as isize + dir).rem_euclid(n) as usize].fingerprint;
@@ -489,8 +497,8 @@ impl App {
         self.selector.cycle(&self.players);
         let name = self.selector.pinned.as_ref().and_then(|s| self.players.iter().find(|p| p.service == *s));
         self.say(match name {
-            Some(p) => format!("Fonte fixa: {}", p.identity),
-            None => "Fonte: automática".to_string(),
+            Some(p) => tf("Fonte fixa: {}", &[&p.identity]),
+            None => t("Fonte: automática").to_string(),
         });
         let list = std::mem::take(&mut self.players);
         self.on_players(list);

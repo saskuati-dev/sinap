@@ -2,6 +2,7 @@
 
 use super::wrap::{Token, plain, wrap};
 use crate::core::app::App;
+use crate::core::lang::t;
 use lyricsmpris::lyrics::{LyricLine, WordTiming};
 use ratatui::{
     Frame,
@@ -118,7 +119,7 @@ pub fn draw(f: &mut Frame, app: &App, o: &Options) -> Layout {
     }
     let accent = Color::Rgb(app.accent[0], app.accent[1], app.accent[2]);
     let Some(p) = &app.player else {
-        let msg = Paragraph::new("Nada tocando.\nAbra uma música em qualquer player.")
+        let msg = Paragraph::new(format!("{}\n{}", t("Nada tocando"), t("Abra uma música em qualquer player.")))
             .alignment(Alignment::Center)
             .style(Style::new().fg(DIM));
         f.render_widget(
@@ -256,7 +257,10 @@ fn menu(f: &mut Frame, app: &App, area: Rect, accent: Color, out: &mut Layout) {
         area
     };
     if rows.is_empty() {
-        f.render_widget(Line::styled("Nenhuma letra encontrada ainda", Style::new().fg(DIM)).centered(), row(body, 0));
+        f.render_widget(
+            Line::styled(t("Nenhuma letra encontrada ainda"), Style::new().fg(DIM)).centered(),
+            row(body, 0),
+        );
         return;
     }
     let height = usize::from(body.height);
@@ -281,9 +285,9 @@ fn lyrics(f: &mut Frame, app: &App, o: &Options, area: Rect, accent: Color, out:
     let lines = app.lines();
     if lines.is_empty() {
         let msg = match (&app.lyrics.err, app.searching()) {
-            (Some(_), _) => "Não consegui buscar a letra agora",
-            (_, true) => "Buscando a letra…",
-            _ => "Sem letra para esta música",
+            (Some(_), _) => t("Não consegui buscar a letra agora"),
+            (_, true) => t("Procurando a letra…"),
+            _ => t("Sem letra para esta música"),
         };
         f.render_widget(Line::styled(msg, Style::new().fg(DIM)).centered(), row(area, (area.height - 1) / 2));
         return;

@@ -2,6 +2,7 @@
 
 use crate::core::app::App;
 use crate::core::color::Rgb;
+use crate::core::lang::t;
 use crate::core::menu::Kind;
 use crate::core::settings::Alinhamento;
 use cosmic_text::{Align, Attrs, Buffer, Color, Family, FontSystem, LayoutGlyph, Metrics, Shaping, SwashCache, Weight};
@@ -131,7 +132,7 @@ impl Painter {
         #[cfg(windows)]
         fonts.db_mut().set_sans_serif_family("Segoe UI");
         if fonts.db().is_empty() {
-            return Err("Nenhuma fonte de texto instalada no sistema.".into());
+            return Err(t("Nenhuma fonte de texto instalada no sistema.").into());
         }
         Ok(Self {
             fonts,
@@ -445,7 +446,7 @@ impl Scene<'_> {
         let accent = app.accent;
 
         if app.player.is_none() && app.menu.is_none() {
-            self.center("Nada tocando", size, all, DIM);
+            self.center(t("Nada tocando"), size, all, DIM);
             let b = Area::new(all.w - PAD - size * 1.5, PAD, size * 1.5, size * 1.4);
             self.button(v, b, Hit::Settings, Icon::Sliders);
             return self.notice(app, all, small);
@@ -596,7 +597,7 @@ impl Scene<'_> {
     fn lyrics(&mut self, app: &App, v: &View, area: Area, size: f32, dt: f32) {
         let lines = app.lines();
         if lines.is_empty() {
-            let m = if app.searching() { "Procurando a letra…" } else { "Sem letra para esta música" };
+            let m = if app.searching() { t("Procurando a letra…") } else { t("Sem letra para esta música") };
             return self.center(m, size, area, DIM);
         }
         let set = &app.settings.now;
@@ -677,7 +678,7 @@ impl Scene<'_> {
         self.button(v, Area::new(title.x + title.w - rh, title.y, rh, rh), Hit::Quit, Icon::Close);
         let list = Area::new(0.0, title.y + rh, area.w, area.y + area.h - title.y - rh - 2.0);
         if rows.is_empty() {
-            return self.center("Nenhuma letra encontrada ainda", size, list, DIM);
+            return self.center(t("Nenhuma letra encontrada ainda"), size, list, DIM);
         }
         let settings = app.menu.is_some_and(|m| m.kind != Kind::Sources);
         let most = (rows.len() as f32 * rh - list.h).max(0.0);

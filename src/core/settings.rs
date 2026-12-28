@@ -3,6 +3,7 @@
 //! O arquivo pode ser editado à mão (é relido sozinho) ou pela tela de ajustes,
 //! que troca só o valor mexido e preserva comentários.
 
+use super::lang::{self, LANGUAGES, t, tf};
 use lyricsmpris::config::SUPPORTED_PROVIDERS;
 use serde::Deserialize;
 use std::path::PathBuf;
@@ -82,9 +83,11 @@ pub struct Audio {
     pub ignorar: Vec<String>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct Programa {
+    /// "auto" segue o sistema.
+    pub idioma: String,
     pub atualizar: Atualizar,
 }
 
@@ -139,6 +142,12 @@ impl Default for Texto {
     }
 }
 
+impl Default for Programa {
+    fn default() -> Self {
+        Self { idioma: "auto".into(), atualizar: Atualizar::default() }
+    }
+}
+
 impl Default for Letra {
     fn default() -> Self {
         Self { karaoke: true, sem_tempo: false, atraso: -1.0, ordem: vec![], desligadas: vec![] }
@@ -164,6 +173,7 @@ pub enum Item {
     Atraso,
     /// Vale só para a música na tela, somado ao padrão; fica com ela, e não na configuração.
     AtrasoMusica,
+    Idioma,
     Atualizar,
     /// Não é um valor: ao acionar, procura (ou instala) uma versão nova.
     Procurar,
@@ -197,7 +207,7 @@ const FUNDOS: &[(&str, &str)] = &[
 
 /// Nome de uma cor na tela; a que veio do arquivo aparece como está lá.
 fn color_name(all: &[(&str, &str)], c: &str) -> String {
-    all.iter().find(|(v, _)| v.eq_ignore_ascii_case(c)).map_or(c, |(_, n)| n).into()
+    all.iter().find(|(v, _)| v.eq_ignore_ascii_case(c)).map_or(c, |(_, n)| t(n)).into()
 }
 
 fn next_color(all: &[(&'static str, &str)], c: &str, dir: i32) -> &'static str {
@@ -206,7 +216,7 @@ fn next_color(all: &[(&'static str, &str)], c: &str, dir: i32) -> &'static str {
 }
 
 fn onoff(v: bool) -> String {
-    if v { "ligado" } else { "desligado" }.into()
+    if v { t("ligado") } else { t("desligado") }.into()
 }
 
 fn step(v: f64, by: f64, min: f64, max: f64) -> f64 {
@@ -233,6 +243,7 @@ impl Item {
             Atraso,
             AtrasoMusica,
             Fontes,
+            Idioma,
             Atualizar,
             Procurar,
             Sair,
@@ -251,24 +262,25 @@ impl Item {
 
     pub fn label(self) -> String {
         match self {
-            Self::SempreVisivel => "Ficar sobre as janelas".into(),
-            Self::Opacidade => "Opacidade".into(),
-            Self::OpacidadeMouse => "Opacidade com o mouse".into(),
-            Self::Desfoque => "Fundo fosco".into(),
-            Self::LiquidGlass => "Liquid glass".into(),
-            Self::Fundo => "Cor de fundo".into(),
-            Self::Cantos => "Cantos arredondados".into(),
-            Self::Tamanho => "Tamanho do texto".into(),
-            Self::Alinhamento => "Alinhamento da letra".into(),
-            Self::Destaque => "Cor de destaque".into(),
-            Self::Karaoke => "Karaokê por palavra".into(),
-            Self::SemTempo => "Aceitar letra sem tempo".into(),
-            Self::Atraso => "Atraso padrão da letra".into(),
-            Self::AtrasoMusica => "Atraso desta música".into(),
-            Self::Atualizar => "Atualizar o verso".into(),
-            Self::Procurar => "Procurar atualizações".into(),
-            Self::Fontes => "Fontes da letra".into(),
-            Self::Sair => "Sair do verso".into(),
+            Self::SempreVisivel => t("Ficar sobre as janelas").into(),
+            Self::Opacidade => t("Opacidade").into(),
+            Self::OpacidadeMouse => t("Opacidade com o mouse").into(),
+            Self::Desfoque => t("Fundo fosco").into(),
+            Self::LiquidGlass => t("Liquid glass").into(),
+            Self::Fundo => t("Cor de fundo").into(),
+            Self::Cantos => t("Cantos arredondados").into(),
+            Self::Tamanho => t("Tamanho do texto").into(),
+            Self::Alinhamento => t("Alinhamento da letra").into(),
+            Self::Destaque => t("Cor de destaque").into(),
+            Self::Karaoke => t("Karaokê por palavra").into(),
+            Self::SemTempo => t("Aceitar letra sem tempo").into(),
+            Self::Atraso => t("Atraso padrão da letra").into(),
+            Self::AtrasoMusica => t("Atraso desta música").into(),
+            Self::Idioma => t("Idioma").into(),
+            Self::Atualizar => t("Atualizar o verso").into(),
+            Self::Procurar => t("Procurar atualizações").into(),
+            Self::Fontes => t("Fontes da letra").into(),
+            Self::Sair => t("Sair do verso").into(),
             Self::Provider(p) => p.into(),
         }
     }
@@ -285,8 +297,8 @@ impl Settings {
             Item::Cantos => format!("{} px", self.janela.cantos),
             Item::Tamanho => format!("{}", self.texto.tamanho),
             Item::Alinhamento => match self.texto.alinhamento {
-                Alinhamento::Centro => "centro".into(),
-                Alinhamento::Esquerda => "esquerda".into(),
+                Alinhamento::Centro => t("centro").into(),
+                Alinhamento::Esquerda => t("esquerda").into(),
             },
             Item::Fundo => color_name(FUNDOS, &self.janela.fundo),
             Item::Destaque => color_name(CORES, &self.texto.destaque),
@@ -295,12 +307,16 @@ impl Settings {
             Item::Atraso => format!("{:+.1} s", self.letra.atraso),
             Item::Atualizar => {
                 let now = self.programa.atualizar;
-                ATUALIZAR.iter().find(|(v, ..)| *v == now).map_or("", |(.., t)| t).into()
+                ATUALIZAR.iter().find(|(v, ..)| *v == now).map_or("", |(.., name)| t(name)).into()
+            }
+            Item::Idioma => {
+                let now = &self.programa.idioma;
+                LANGUAGES.iter().find(|(c, _)| c == now).map_or(t("automático"), |(_, n)| n).into()
             }
             Item::Procurar => env!("CARGO_PKG_VERSION").into(),
             Item::Fontes => {
                 let all = SUPPORTED_PROVIDERS.len();
-                format!("{} de {all}", self.providers().len())
+                tf("{} de {}", &[&self.providers().len(), &all])
             }
             Item::AtrasoMusica | Item::Sair => String::new(),
             Item::Provider(p) => onoff(!self.letra.desligadas.iter().any(|d| d == p)),
@@ -355,6 +371,14 @@ impl Settings {
                 l.atraso = round2(step(l.atraso, 0.1 * d, -30.0, 30.0));
                 ("letra", "atraso", l.atraso.into())
             }
+            Item::Idioma => {
+                // O 0 é o automático.
+                let n = LANGUAGES.len() as i32 + 1;
+                let at = LANGUAGES.iter().position(|(c, _)| *c == self.programa.idioma).map_or(0, |i| i as i32 + 1);
+                let new = (at + dir).rem_euclid(n) as usize;
+                self.programa.idioma = if new == 0 { "auto" } else { LANGUAGES[new - 1].0 }.into();
+                ("programa", "idioma", self.programa.idioma.as_str().into())
+            }
             Item::Atualizar => {
                 let n = ATUALIZAR.len() as i32;
                 let now = &mut self.programa.atualizar;
@@ -405,6 +429,16 @@ fn round2(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
 }
 
+fn file() -> Option<PathBuf> {
+    dirs::config_dir().map(|d| d.join("verso/config.toml"))
+}
+
+/// Idioma escolhido, sem criar nem mudar o arquivo.
+pub fn language() -> String {
+    let text = file().and_then(|f| std::fs::read_to_string(f).ok()).unwrap_or_default();
+    toml::from_str::<Settings>(&text).unwrap_or_default().programa.idioma
+}
+
 /// `Settings` ligado ao arquivo.
 pub struct Store {
     pub now: Settings,
@@ -414,7 +448,7 @@ pub struct Store {
 
 impl Store {
     pub fn open() -> (Self, Option<String>) {
-        Self::at(dirs::config_dir().map(|d| d.join("verso/config.toml")))
+        Self::at(file())
     }
 
     fn at(file: Option<PathBuf>) -> (Self, Option<String>) {
@@ -423,6 +457,7 @@ impl Store {
             let _ = std::fs::write(f, TEMPLATE);
         }
         let mut s = Self { now: Settings::default(), file, seen: None };
+        lang::set(&s.now.programa.idioma);
         let err = s.reload().err();
         (s, err)
     }
@@ -443,11 +478,13 @@ impl Store {
         let new = new.sane();
         let changed = new != self.now;
         self.now = new;
+        lang::set(&self.now.programa.idioma);
         Ok(changed)
     }
 
     pub fn change(&mut self, i: Item, dir: i32) -> Result<(), String> {
         let Some((table, key, v)) = self.now.change(i, dir) else { return Ok(()) };
+        lang::set(&self.now.programa.idioma);
         self.save(&[(table, key, v)])
     }
 
@@ -467,7 +504,7 @@ impl Store {
         let Some(file) = &self.file else { return Ok(()) };
         let text = std::fs::read_to_string(file).unwrap_or_else(|_| TEMPLATE.into());
         let mut doc: toml_edit::DocumentMut =
-            text.parse().map_err(|_| "config.toml tem um erro; corrija para poder salvar".to_string())?;
+            text.parse().map_err(|_| t("config.toml tem um erro; corrija para poder salvar").to_string())?;
         for (table, key, v) in values {
             // Arquivo de uma versão anterior pode não ter a seção.
             if doc.get(table).is_none() {

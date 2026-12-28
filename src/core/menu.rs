@@ -1,6 +1,7 @@
 //! Menus que o terminal e a janela desenham do mesmo jeito.
 
 use super::app::App;
+use super::lang::t;
 use super::settings::Item;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,9 +56,9 @@ impl App {
 
     pub fn menu_title(&self) -> &'static str {
         match self.menu.map(|m| m.kind) {
-            Some(Kind::Sources) => "Letra desta música",
-            Some(Kind::Providers) => "Fontes da letra",
-            _ => "Ajustes",
+            Some(Kind::Sources) => t("Letra desta música"),
+            Some(Kind::Providers) => t("Fontes da letra"),
+            _ => t("Ajustes"),
         }
     }
 
@@ -94,9 +95,9 @@ impl App {
                 .map(|s| Row {
                     label: s.provider.clone(),
                     value: match (s.word_synced, s.synced) {
-                        (true, _) => "por palavra",
-                        (_, true) => "por verso",
-                        _ => "sem tempo",
+                        (true, _) => t("por palavra"),
+                        (_, true) => t("por verso"),
+                        _ => t("sem tempo"),
                     }
                     .into(),
                     current: Some(s.fingerprint) == self.lyrics.source,

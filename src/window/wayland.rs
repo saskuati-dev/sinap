@@ -8,6 +8,7 @@
 use super::panel::{Button, Cursor, Geometry, Panel, Screen};
 use super::{Failure, only_one};
 use crate::core::app::App;
+use crate::core::lang::t;
 use smithay_client_toolkit::compositor::{CompositorHandler, CompositorState, FrameCallbackData, Region};
 use smithay_client_toolkit::output::{OutputHandler, OutputState};
 use smithay_client_toolkit::reexports::protocols::wp::cursor_shape::v1::client::wp_cursor_shape_device_v1::{
@@ -104,12 +105,12 @@ pub async fn run(pinned: Option<String>) -> Result<(), Failure> {
     let bus = only_one().await?;
     let lens = has_lens(&bus).await;
     let conn = Connection::connect_to_env()
-        .map_err(|_| "Não achei um ambiente Wayland. No terminal, use: verso --terminal")?;
+        .map_err(|_| t("Não achei um ambiente Wayland. No terminal, use: verso --terminal"))?;
     let (globals, mut queue) = registry_queue_init(&conn)?;
     let qh = queue.handle();
-    let layers = LayerShell::bind(&globals, &qh).map_err(
-        |_| "Este ambiente não permite janelas flutuantes de aplicativos (falta layer-shell). Use: verso --terminal",
-    )?;
+    let layers = LayerShell::bind(&globals, &qh).map_err(|_| {
+        t("Este ambiente não permite janelas flutuantes de aplicativos (falta layer-shell). Use: verso --terminal")
+    })?;
     let shm = Shm::bind(&globals, &qh)?;
     let (app, mut events) = App::new(super::BEHIND, pinned)?;
     let mut win = Window {
@@ -142,7 +143,9 @@ pub async fn run(pinned: Option<String>) -> Result<(), Failure> {
     loop {
         queue.dispatch_pending(&mut win)?;
         win.update(&qh)?;
-        if win.panel.quit {
+        if win.panel.quit || win.panel.app.quit {
+            // Solta o nome já, para a versão nova poder abrir.
+            let _ = bus.release_name(super::BUS_NAME).await;
             return Ok(());
         }
         match queue.flush() {

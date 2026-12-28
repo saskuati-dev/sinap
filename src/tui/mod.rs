@@ -5,6 +5,7 @@ mod view;
 mod wrap;
 
 use crate::core::app::App;
+use crate::core::lang::t;
 use crate::core::menu::Kind;
 use crossterm::event::{
     DisableMouseCapture, EnableMouseCapture, Event as Input, EventStream, KeyCode, KeyEventKind, KeyModifiers,
@@ -107,9 +108,9 @@ impl Ui {
                 KeyCode::Char('l') => app.toggle_menu(Kind::Sources),
                 KeyCode::Char('c') => app.toggle_menu(Kind::Settings),
                 KeyCode::Tab => app.cycle_source(),
-                KeyCode::Char('?' | 'h') => app.say(
+                KeyCode::Char('?' | 'h') => app.say(t(
                     "r troca a letra · l fontes · c ajustes · +/- atraso · espaço pausa · n/p · tab player · q sai",
-                ),
+                )),
                 _ => {}
             },
             Input::Mouse(m) => {
@@ -194,7 +195,12 @@ pub async fn run(pinned: Option<String>) -> Result<(), Box<dyn std::error::Error
                 Some(Ok(i)) => if ui.input(&mut app, i) || app.quit { break },
                 _ => break,
             },
-            Some(e) = events.recv() => app.on_event(e),
+            Some(e) = events.recv() => {
+                app.on_event(e);
+                if app.quit {
+                    break;
+                }
+            }
             u = app.next_lyrics() => app.on_lyrics(u),
             _ = tokio::time::sleep(Duration::from_millis(wait)) => {}
         }
