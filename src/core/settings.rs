@@ -23,6 +23,7 @@ pub struct Janela {
     pub opacidade_mouse: f64,
     pub desfoque: bool,
     pub liquid_glass: bool,
+    pub fundo: String,
     pub cantos: u32,
 }
 
@@ -126,6 +127,7 @@ impl Default for Janela {
             opacidade_mouse: 0.80,
             desfoque: true,
             liquid_glass: false,
+            fundo: "preto".into(),
             cantos: 0,
         }
     }
@@ -139,7 +141,7 @@ impl Default for Texto {
 
 impl Default for Letra {
     fn default() -> Self {
-        Self { karaoke: true, sem_tempo: false, atraso: 0.0, ordem: vec![], desligadas: vec![] }
+        Self { karaoke: true, sem_tempo: false, atraso: -1.0, ordem: vec![], desligadas: vec![] }
     }
 }
 
@@ -153,12 +155,15 @@ pub enum Item {
     Desfoque,
     LiquidGlass,
     Cantos,
+    Fundo,
     Tamanho,
     Alinhamento,
     Destaque,
     Karaoke,
     SemTempo,
     Atraso,
+    /// Vale só para a música na tela, somado ao padrão; fica com ela, e não na configuração.
+    AtrasoMusica,
     Atualizar,
     /// Não é um valor: ao acionar, procura (ou instala) uma versão nova.
     Procurar,
@@ -179,6 +184,27 @@ const CORES: &[(&str, &str)] = &[
     ("#c3a6e0", "lilás"),
 ];
 
+const FUNDOS: &[(&str, &str)] = &[
+    ("preto", "preto"),
+    ("capa", "da capa"),
+    ("#2a2a2e", "cinza"),
+    ("#14233f", "azul"),
+    ("#12301f", "verde"),
+    ("#3a141d", "vinho"),
+    ("#2a1a40", "roxo"),
+    ("#33231a", "marrom"),
+];
+
+/// Nome de uma cor na tela; a que veio do arquivo aparece como está lá.
+fn color_name(all: &[(&str, &str)], c: &str) -> String {
+    all.iter().find(|(v, _)| v.eq_ignore_ascii_case(c)).map_or(c, |(_, n)| n).into()
+}
+
+fn next_color(all: &[(&'static str, &str)], c: &str, dir: i32) -> &'static str {
+    let at = all.iter().position(|(v, _)| v.eq_ignore_ascii_case(c)).unwrap_or(0) as i32;
+    all[(at + dir).rem_euclid(all.len() as i32) as usize].0
+}
+
 fn onoff(v: bool) -> String {
     if v { "ligado" } else { "desligado" }.into()
 }
@@ -198,12 +224,14 @@ impl Item {
             #[cfg(unix)]
             Desfoque,
             Cantos,
+            Fundo,
             Tamanho,
             Alinhamento,
             Destaque,
             Karaoke,
             SemTempo,
             Atraso,
+            AtrasoMusica,
             Fontes,
             Atualizar,
             Procurar,
@@ -228,6 +256,7 @@ impl Item {
             Self::OpacidadeMouse => "Opacidade com o mouse".into(),
             Self::Desfoque => "Fundo fosco".into(),
             Self::LiquidGlass => "Liquid glass".into(),
+            Self::Fundo => "Cor de fundo".into(),
             Self::Cantos => "Cantos arredondados".into(),
             Self::Tamanho => "Tamanho do texto".into(),
             Self::Alinhamento => "Alinhamento da letra".into(),
@@ -235,6 +264,7 @@ impl Item {
             Self::Karaoke => "Karaokê por palavra".into(),
             Self::SemTempo => "Aceitar letra sem tempo".into(),
             Self::Atraso => "Atraso padrão da letra".into(),
+            Self::AtrasoMusica => "Atraso desta música".into(),
             Self::Atualizar => "Atualizar o verso".into(),
             Self::Procurar => "Procurar atualizações".into(),
             Self::Fontes => "Fontes da letra".into(),
@@ -258,10 +288,8 @@ impl Settings {
                 Alinhamento::Centro => "centro".into(),
                 Alinhamento::Esquerda => "esquerda".into(),
             },
-            Item::Destaque => {
-                let c = &self.texto.destaque;
-                CORES.iter().find(|(v, _)| v.eq_ignore_ascii_case(c)).map_or(c.clone(), |(_, n)| (*n).into())
-            }
+            Item::Fundo => color_name(FUNDOS, &self.janela.fundo),
+            Item::Destaque => color_name(CORES, &self.texto.destaque),
             Item::Karaoke => onoff(self.letra.karaoke),
             Item::SemTempo => onoff(self.letra.sem_tempo),
             Item::Atraso => format!("{:+.1} s", self.letra.atraso),
@@ -274,7 +302,7 @@ impl Settings {
                 let all = SUPPORTED_PROVIDERS.len();
                 format!("{} de {all}", self.providers().len())
             }
-            Item::Sair => String::new(),
+            Item::AtrasoMusica | Item::Sair => String::new(),
             Item::Provider(p) => onoff(!self.letra.desligadas.iter().any(|d| d == p)),
         }
     }
@@ -303,6 +331,10 @@ impl Settings {
                 j.cantos = step(j.cantos.into(), 4.0 * d, 0.0, 32.0) as u32;
                 ("janela", "cantos", i64::from(j.cantos).into())
             }
+            Item::Fundo => {
+                j.fundo = next_color(FUNDOS, &j.fundo, dir).into();
+                ("janela", "fundo", j.fundo.as_str().into())
+            }
             Item::Tamanho => {
                 t.tamanho = step(t.tamanho, d, 8.0, 40.0);
                 ("texto", "tamanho", t.tamanho.into())
@@ -314,9 +346,7 @@ impl Settings {
                 ("texto", "alinhamento", name.into())
             }
             Item::Destaque => {
-                let n = CORES.len() as i32;
-                let at = CORES.iter().position(|(v, _)| v.eq_ignore_ascii_case(&t.destaque)).unwrap_or(0) as i32;
-                t.destaque = CORES[(at + dir).rem_euclid(n) as usize].0.into();
+                t.destaque = next_color(CORES, &t.destaque, dir).into();
                 ("texto", "destaque", t.destaque.as_str().into())
             }
             Item::Karaoke => ("letra", "karaoke", flip(&mut l.karaoke)),
@@ -333,8 +363,8 @@ impl Settings {
                 *now = v;
                 ("programa", "atualizar", name.into())
             }
-            // São ações: não há valor a mudar.
-            Item::Procurar | Item::Fontes | Item::Sair => return None,
+            // São ações, ou o valor não é daqui.
+            Item::AtrasoMusica | Item::Procurar | Item::Fontes | Item::Sair => return None,
             Item::Provider(p) => {
                 match l.desligadas.iter().position(|d| d == p) {
                     Some(at) => drop(l.desligadas.remove(at)),
@@ -476,8 +506,10 @@ mod tests {
         s.change(Item::Opacidade, 1).unwrap();
         s.change(Item::Provider("apple"), 1).unwrap();
         s.change(Item::Destaque, -1).unwrap();
+        s.change(Item::Fundo, -1).unwrap();
+        assert_eq!(s.now.value(Item::Fundo), "marrom");
         let text = std::fs::read_to_string(&file).unwrap();
-        assert_eq!(text.matches('#').count(), TEMPLATE.matches('#').count() + 1, "{text}");
+        assert_eq!(text.matches('#').count(), TEMPLATE.matches('#').count() + 2, "{text}");
         let (again, _) = Store::at(Some(file.clone()));
         assert_eq!(again.now, s.now);
         assert_eq!((s.now.janela.opacidade, s.now.value(Item::Provider("apple"))), (0.7, "desligado".into()));

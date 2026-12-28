@@ -29,7 +29,6 @@ pub enum Hit {
     /// Linha do menu e o sentido da mudança.
     Row(usize, i32),
     Back,
-    CloseMenu,
     Quit,
 }
 
@@ -192,7 +191,7 @@ impl Painter {
         let all = Area::new(0.0, 0.0, w as f32, h as f32);
         #[cfg(windows)]
         s.behind(v, j.raio() as f32);
-        s.rect(all, [0, 0, 0], opacity);
+        s.rect(all, app.back, opacity);
         s.window(app, v, all, dt);
         if j.liquid_glass {
             s.shine(j.raio() as f32);
@@ -493,7 +492,7 @@ impl Scene<'_> {
     fn erase(&mut self, app: &App, v: &View, a: Area) {
         let j = &app.settings.now.janela;
         let o = j.tinta(self.p.hover, v.blur);
-        let mut paint = Self::paint([0; 3], o);
+        let mut paint = Self::paint(app.back, o);
         paint.blend_mode = tiny_skia::BlendMode::Source;
         // Quando o vidro é desenhado aqui, o fundo é ele, e não o vazio.
         #[cfg(windows)]
@@ -669,21 +668,13 @@ impl Scene<'_> {
         let rh = (size * 1.75).round();
         let title = Area::new(PAD, area.y + 1.0, area.w - PAD * 2.0, rh);
         let k = Self::key(app.menu_title(), size, true);
-        let mut x = title.x;
-        if app.menu.is_some_and(|m| m.kind == Kind::Providers) {
-            self.button(v, Area::new(0.0, title.y, rh * 0.7 + PAD, rh), Hit::Back, Icon::Left);
-            x += rh * 0.7;
-        }
+        // "‹ Ajustes" volta; o × fecha o verso.
+        let x = rh * 0.7 + PAD;
+        let back = Area::new(0.0, title.y, x + self.width(&k), rh);
+        self.button(v, Area { w: x, ..back }, Hit::Back, Icon::Left);
+        self.hits.push((back, Hit::Back));
         self.write(&k, (x, title.y + rh * 0.12), title, (0.0, 0.0), |_| app.accent);
-        self.button(v, Area::new(title.x + title.w - rh, title.y, rh, rh), Hit::CloseMenu, Icon::Close);
-        if app.menu.is_some_and(|m| m.kind == Kind::Settings) {
-            let k = Self::key("Sair", size * 0.84, false);
-            let w = self.width(&k);
-            let a = Area::new(title.x + title.w - rh - w - 8.0, title.y, w + 8.0, rh);
-            let c = if v.mouse.is_some_and(|m| a.has(m)) { [255; 3] } else { DIM };
-            self.write(&k, (a.x, a.y + rh * 0.2), a, (0.0, 0.0), |_| c);
-            self.hits.push((a, Hit::Quit));
-        }
+        self.button(v, Area::new(title.x + title.w - rh, title.y, rh, rh), Hit::Quit, Icon::Close);
         let list = Area::new(0.0, title.y + rh, area.w, area.y + area.h - title.y - rh - 2.0);
         if rows.is_empty() {
             return self.center("Nenhuma letra encontrada ainda", size, list, DIM);

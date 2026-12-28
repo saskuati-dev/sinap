@@ -5,6 +5,8 @@ use image::RgbImage;
 pub type Rgb = [u8; 3];
 pub const DEFAULT: Rgb = [156, 197, 161];
 const MIN_CONTRAST: f64 = 4.5;
+/// Claridade máxima de um fundo escolhido.
+const MAX_BACK: f64 = 0.03;
 
 /// `#rrggbb`
 pub fn parse(s: &str) -> Option<Rgb> {
@@ -49,6 +51,18 @@ fn from_hsl(h: f64, s: f64, l: f64) -> Rgb {
         let k = (n + h * 12.0) % 12.0;
         ((l - a * (k - 3.0).min(9.0 - k).clamp(-1.0, 1.0)) * 255.0).round() as u8
     })
+}
+
+/// A mesma cor, escurecida o bastante para servir de fundo a texto claro.
+pub fn dark(c: Rgb) -> Rgb {
+    let mut k = 1.0;
+    loop {
+        let out = c.map(|v| (f64::from(v) * k).round() as u8);
+        if luminance(out) <= MAX_BACK {
+            return out;
+        }
+        k -= 0.02;
+    }
 }
 
 /// Cor mais marcante, suavizada e clareada até ficar legível sobre `bg` (escuro).
@@ -105,6 +119,14 @@ mod tests {
                 let a = accent(&img, bg);
                 assert!(contrast(a, bg) >= 4.5, "{c:?} sobre {bg:?}: {a:?}");
             }
+        }
+    }
+
+    #[test]
+    fn backgrounds_stay_dark() {
+        assert_eq!(dark([20, 35, 63]), [20, 35, 63]);
+        for c in [[255, 255, 255], [255, 255, 0], [156, 197, 161]] {
+            assert!(contrast(dark(c), [180, 180, 180]) > 6.0, "{c:?}");
         }
     }
 

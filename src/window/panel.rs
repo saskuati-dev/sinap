@@ -361,7 +361,6 @@ impl Panel {
                 self.app.menu_back();
                 self.show_selected();
             }
-            Hit::CloseMenu => self.app.menu = None,
             Hit::Quit => self.quit = true,
         }
     }

@@ -43,6 +43,8 @@ pub struct App {
     /// Muda sempre que a capa muda, para a interface saber quando redesenhar.
     pub cover_id: u64,
     pub accent: Rgb,
+    /// Cor de fundo da janela.
+    pub back: Rgb,
     pub settings: Store,
     pub menu: Option<Menu>,
     /// O usuário pediu para sair.
@@ -90,6 +92,7 @@ impl App {
             cover: None,
             cover_id: 0,
             accent: color::DEFAULT,
+            back: [0; 3],
             settings,
             menu: None,
             quit: false,
@@ -355,9 +358,14 @@ impl App {
     }
 
     pub fn change_offset(&mut self, by: f64) {
-        self.song.atraso = ((self.song.atraso + by) * 10.0).round() / 10.0;
+        // Somar zero troca o -0,0 por 0,0.
+        self.song.atraso = (((self.song.atraso + by) * 10.0).round() / 10.0).clamp(-30.0, 30.0) + 0.0;
         let r = self.save_song();
-        self.say(r.err().unwrap_or(format!("Atraso da letra: {:+.1} s", self.song.atraso)));
+        self.say(r.err().unwrap_or(format!("Atraso desta música: {}", self.song_delay())));
+    }
+
+    pub fn song_delay(&self) -> String {
+        format!("{:+.1} s", self.song.atraso)
     }
 
     /// Versões da letra encontradas para a música na tela, da melhor para a pior.
@@ -465,12 +473,16 @@ impl App {
     }
 
     fn recolor(&mut self) {
-        if let Some(chosen) = color::parse(&self.settings.now.texto.destaque) {
-            self.accent = chosen;
-            return;
-        }
         let small = self.cover.as_ref().map(|i| image::imageops::thumbnail(i, 64, 64));
-        self.accent = small.map_or(color::DEFAULT, |i| color::accent(&i, self.background));
+        let find = |bg| small.as_ref().map_or(color::DEFAULT, |i| color::accent(i, bg));
+        let set = &self.settings.now;
+        self.back = match set.janela.fundo.as_str() {
+            "capa" => color::dark(find(self.background)),
+            other => color::parse(other).map_or([0; 3], color::dark),
+        };
+        // A cor do fundo clareia o que fica atrás da letra.
+        let bg = std::array::from_fn(|i| self.background[i].saturating_add((f64::from(self.back[i]) * 0.65) as u8));
+        self.accent = color::parse(&set.texto.destaque).unwrap_or_else(|| find(bg));
     }
 
     pub fn cycle_source(&mut self) {

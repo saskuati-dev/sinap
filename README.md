@@ -13,7 +13,7 @@ this page gives the labels you will see.
 - Click a line to jump to it (if the player allows seeking).
 - Word-by-word karaoke, when the lyrics carry those timings.
 - Accent color taken from the cover, always checked for contrast.
-- Adjustable lyrics delay, saved per song. Handy for music videos.
+- Adjustable lyrics delay, saved per song (in the settings, or `+` and `-` in the terminal). Handy for music videos.
 - Optional *liquid glass* look, with the background bending at the window's edge.
 
 ## Install
@@ -93,7 +93,7 @@ in other terminals.
 
 Almost everything is in the settings (button or `c` key) and in the commented
 file `~/.config/verso/config.toml`, applied as soon as you save it: monitor,
-position, liquid glass, opacity, blur, corners, text, color, default delay, order
+position, liquid glass, opacity, blur, corners, background color, text, color, default delay, order
 of the lyrics sources and players to ignore.
 
 ### Liquid glass

@@ -11,7 +11,7 @@ Chrome... Feito em Rust.
 - Clique num verso para pular até ele (se o player permitir).
 - Karaokê palavra por palavra, quando a letra tem esses tempos.
 - Cor de destaque tirada da capa, sempre com contraste verificado.
-- Atraso da letra ajustável e salvo por música, útil em clipes.
+- Atraso da letra ajustável e salvo por música (nos ajustes ou com `+` e `-` no terminal), útil em clipes.
 - *Liquid glass* opcional, com o fundo se curvando na borda da janela.
 
 ## Instalar
@@ -90,7 +90,7 @@ nos outros terminais.
 
 Quase tudo está nos ajustes (botão ou tecla `c`) e no arquivo comentado
 `~/.config/verso/config.toml`, que vale assim que é salvo: tela, posição,
-liquid glass, opacidade, fundo fosco, cantos, letra, cor, atraso padrão, ordem
+liquid glass, opacidade, fundo fosco, cantos, cor de fundo, letra, cor, atraso padrão, ordem
 das fontes de letra e players a ignorar.
 
 ### Liquid glass

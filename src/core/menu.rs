@@ -27,6 +27,13 @@ pub struct Row {
 }
 
 impl App {
+    /// Os ajustes que fazem sentido agora.
+    fn items(&self) -> Vec<Item> {
+        let mut all = Item::shown(&self.settings.now);
+        all.retain(|i| *i != Item::AtrasoMusica || self.player.is_some());
+        all
+    }
+
     /// Abre o menu, ou fecha se ele já estiver aberto.
     pub fn toggle_menu(&mut self, kind: Kind) {
         let open = self.menu.is_some_and(|m| m.kind == kind);
@@ -41,7 +48,7 @@ impl App {
     /// Volta ao menu de onde este saiu, ou fecha.
     pub fn menu_back(&mut self) {
         let inner = self.menu.is_some_and(|m| m.kind == Kind::Providers);
-        let selected = Item::shown(&self.settings.now).iter().position(|i| *i == Item::Fontes).unwrap_or(0);
+        let selected = self.items().iter().position(|i| *i == Item::Fontes).unwrap_or(0);
         self.menu = inner.then_some(Menu { kind: Kind::Settings, selected });
         self.hush();
     }
@@ -56,12 +63,16 @@ impl App {
 
     pub fn menu_rows(&self) -> Vec<Row> {
         match self.menu.map(|m| m.kind) {
-            Some(Kind::Settings) => Item::shown(&self.settings.now)
+            Some(Kind::Settings) => self
+                .items()
                 .into_iter()
                 .map(|i| match i {
                     Item::Procurar => {
                         let (label, value) = self.update_row();
                         Row { label, value, current: false, action: true }
+                    }
+                    Item::AtrasoMusica => {
+                        Row { label: i.label(), value: self.song_delay(), current: false, action: false }
                     }
                     Item::Fontes => Row {
                         label: i.label(),
@@ -105,12 +116,20 @@ impl App {
 
     /// Aciona uma linha: `dir` é +1 (avançar) ou -1 (voltar).
     pub fn menu_act(&mut self, row: usize, dir: i32) {
+        let items = self.items();
         let Some(m) = &mut self.menu else { return };
         m.selected = row;
         match m.kind {
-            Kind::Settings => match Item::shown(&self.settings.now).get(row) {
+            Kind::Settings => match items.get(row) {
                 Some(Item::Procurar) => self.ask_update(),
                 Some(Item::Fontes) => self.toggle_menu(Kind::Providers),
+                Some(Item::AtrasoMusica) => {
+                    self.change_offset(0.1 * f64::from(dir));
+                    // O valor já aparece no menu; um erro ao salvar, não.
+                    if self.message().is_some_and(|m| m.starts_with("Atraso")) {
+                        self.hush();
+                    }
+                }
                 Some(Item::Sair) => self.quit = true,
                 Some(i) => self.change_setting(*i, dir),
                 None => {}
