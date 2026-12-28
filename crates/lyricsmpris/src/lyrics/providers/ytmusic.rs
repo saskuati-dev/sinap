@@ -7,7 +7,6 @@ use crate::lyrics::providers::{
 use crate::lyrics::types::{LyricLine, Lyrics, LyricsError, TrackInfo, TrackMatchInfo};
 use serde_json::{Value, json};
 
-const INNERTUBE_KEY: &str = "AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX30";
 const WEB_REMIX_VERSION: &str = "1.20260914.01.00";
 const ANDROID_MUSIC_VERSION: &str = "7.21.50";
 
@@ -250,7 +249,7 @@ fn parse_lyrics_response(root: &Value) -> Option<Lyrics> {
 }
 
 async fn fetch_browse(ctx: &ProviderContext, browse_id: &str, android: bool) -> Option<Lyrics> {
-    let url = format!("https://music.youtube.com/youtubei/v1/browse?key={INNERTUBE_KEY}&alt=json");
+    let url = "https://music.youtube.com/youtubei/v1/browse?alt=json";
     let ver = if android {
         ANDROID_MUSIC_VERSION
     } else {
@@ -265,7 +264,7 @@ async fn fetch_browse(ctx: &ProviderContext, browse_id: &str, android: bool) -> 
         "context": build_context(cname, ver),
         "browseId": browse_id,
     });
-    let resp = post_innertube(ctx, &url, &body, ver).await?;
+    let resp = post_innertube(ctx, url, &body, ver).await?;
     parse_lyrics_response(&resp)
 }
 
@@ -299,13 +298,13 @@ impl LyricsProvider for YouTubeMusicProvider {
             };
 
             let next_url =
-                format!("https://music.youtube.com/youtubei/v1/next?key={INNERTUBE_KEY}&alt=json");
+                "https://music.youtube.com/youtubei/v1/next?alt=json";
             let body = json!({
                 "context": build_context("WEB_REMIX", WEB_REMIX_VERSION),
                 "videoId": vid,
                 "playlistId": format!("RDAMVM{vid}"),
             });
-            let Some(next_json) = post_innertube(ctx, &next_url, &body, WEB_REMIX_VERSION).await
+            let Some(next_json) = post_innertube(ctx, next_url, &body, WEB_REMIX_VERSION).await
             else {
                 return Ok(Vec::new());
             };
