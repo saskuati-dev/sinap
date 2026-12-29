@@ -7,11 +7,13 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::Duration;
 
-const REPO: &str = "https://github.com/saskuati-dev/verso/";
-/// Só muda em compilações de teste.
+/// O programa vai se chamar Sinap: a atualização vale com o nome de antes e com o novo.
+const NAMES: [&str; 2] = ["sinap", "verso"];
+const REPOS: [&str; 2] = ["https://github.com/saskuati-dev/sinap/", "https://github.com/saskuati-dev/verso/"];
+/// Pelo número, que continua o mesmo quando o repositório muda de nome. Só muda em compilações de teste.
 const API: &str = match option_env!("VERSO_TESTE_API") {
     Some(url) => url,
-    None => "https://api.github.com/repos/saskuati-dev/verso/releases/latest",
+    None => "https://api.github.com/repositories/1507499190/releases/latest",
 };
 const TESTING: bool = option_env!("VERSO_TESTE_API").is_some();
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
@@ -57,7 +59,7 @@ impl Outcome {
             Self::Latest => tf("Você já tem a última versão ({})", &[&CURRENT]),
             Self::Installed(v) => tf("Verso {} instalado. Vale quando abrir de novo", &[v]),
             Self::Available(v) => match install() {
-                Install::System => tf("Verso {} disponível em {}", &[v, &format!("{REPO}releases")]),
+                Install::System => tf("Verso {} disponível em {}", &[v, &format!("{}releases", REPOS[1])]),
                 _ => tf("Verso {} disponível. Instale pelos ajustes", &[v]),
             },
         }
@@ -187,12 +189,19 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// A versão em `verso 0.7.0`, a resposta do programa a `--version`.
+fn said_version(said: &str) -> Option<&str> {
+    said.trim().split_once(' ').filter(|(name, _)| NAMES.contains(name)).map(|(_, v)| v)
+}
+
 fn unpack(gz: &[u8]) -> Result<Vec<u8>, String> {
     let read = || -> std::io::Result<Option<Vec<u8>>> {
         let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(gz));
         for e in tar.entries()? {
             let mut e = e?;
-            if e.header().entry_type().is_file() && e.path()?.file_name().is_some_and(|n| n == "verso") {
+            if e.header().entry_type().is_file()
+                && e.path()?.file_name().is_some_and(|n| NAMES.iter().any(|ours| n == *ours))
+            {
                 let mut out = vec![];
                 std::io::Read::read_to_end(&mut e, &mut out)?;
                 return Ok(Some(out));
@@ -218,7 +227,7 @@ fn replace(target: &Path, bytes: &[u8], version: &str) -> Result<(), String> {
         #[cfg(unix)]
         std::fs::set_permissions(&new, std::os::unix::fs::PermissionsExt::from_mode(0o755)).map_err(text)?;
         let out = std::process::Command::new(&new).arg("--version").output().map_err(text)?;
-        if String::from_utf8_lossy(&out.stdout).trim() != format!("verso {version}") {
+        if said_version(&String::from_utf8_lossy(&out.stdout)) != Some(version) {
             return Err(t("A versão nova não abre neste computador; mantive a atual").into());
         }
         // O Windows não deixa sobrescrever um programa aberto, mas deixa renomear.
@@ -258,7 +267,8 @@ pub fn clean() {
 #[cfg(unix)]
 fn launcher_copy(p: &Path) -> bool {
     let name = p.file_name().and_then(|n| n.to_str()).and_then(|n| n.strip_suffix(".AppImage"));
-    name.and_then(|n| n.strip_prefix("verso-")?.rsplit_once('_'))
+    name.filter(|n| n.split_once('-').is_some_and(|(ours, _)| NAMES.contains(&ours)))
+        .and_then(|n| n.rsplit_once('_'))
         .is_some_and(|(_, sum)| sum.len() == 32 && sum.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
@@ -283,7 +293,7 @@ fn remove_older(me: &Path, shortcuts: Option<&Path>) {
         // O nome não basta: uma cópia antiga pode ter se atualizado sozinha.
         let Ok(out) = std::process::Command::new(&old).arg("--version").output() else { continue };
         let said = String::from_utf8_lossy(&out.stdout);
-        let Some(v) = said.trim().strip_prefix("verso ") else { continue };
+        let Some(v) = said_version(&said) else { continue };
         if numbers(v).is_none() || newer(v, CURRENT) || std::fs::remove_file(&old).is_err() {
             continue;
         }
@@ -308,19 +318,21 @@ pub async fn check(apply: bool) -> Result<Outcome, String> {
     if !newer(&v, DONE.get().map_or(CURRENT, String::as_str)) {
         return Ok(Outcome::Latest);
     }
-    let (target, name, packed) = match install() {
+    let (target, end, packed) = match install() {
         Install::System => return Ok(Outcome::Available(v)),
         _ if !apply => return Ok(Outcome::Available(v)),
-        Install::Whole(p) if cfg!(windows) => (p, format!("verso-{v}-windows-x86_64.exe"), false),
-        Install::Whole(p) => (p, format!("verso-{v}-x86_64.AppImage"), false),
-        Install::Binary(p) => (p, format!("verso-{v}-linux-x86_64.tar.gz"), true),
+        Install::Whole(p) if cfg!(windows) => (p, "windows-x86_64.exe", false),
+        Install::Whole(p) => (p, "x86_64.AppImage", false),
+        Install::Binary(p) => (p, "linux-x86_64.tar.gz", true),
     };
     let url = |n: &str| {
         let a = release.assets.iter().find(|a| a.name == n);
         a.map(|a| a.browser_download_url.as_str())
-            .filter(|u| TESTING || u.starts_with(REPO))
+            .filter(|u| TESTING || REPOS.iter().any(|r| u.starts_with(r)))
             .ok_or(tf("A versão {} não tem o arquivo {}", &[&v, &n]))
     };
+    let [new, old] = NAMES.map(|n| format!("{n}-{v}-{end}"));
+    let name = if url(&new).is_ok() { new } else { old };
     let sums = String::from_utf8_lossy(&download(&c, url("SHA256SUMS")?).await?).into_owned();
     let want = expected_sum(&sums, &name).ok_or(t("A versão nova não tem a soma de verificação"))?.to_string();
     let bytes = download(&c, url(&name)?).await?;
@@ -371,13 +383,21 @@ mod tests {
         let old = put(copy("0.1.0", "b"), "verso 0.1.0");
         let updated = put(copy("0.1.0", "c"), "verso 999.0.0");
         let strange = put(copy("0.1.0", "d"), "outra coisa");
+        let renamed = put(copy("0.1.0", "e").replace("verso", "sinap"), "sinap 0.1.0");
         let loose = put("verso-0.1.0-x86_64.AppImage".into(), "verso 0.1.0");
         std::fs::write(links.join("velho.desktop"), format!("Exec={}", old.display())).unwrap();
         std::fs::write(links.join("outro.desktop"), "Exec=firefox").unwrap();
         remove_older(&me, Some(&links));
-        assert!(!old.exists() && !links.join("velho.desktop").exists());
+        assert!(!renamed.exists() && !old.exists() && !links.join("velho.desktop").exists());
         assert!([&me, &updated, &strange, &loose, &links.join("outro.desktop")].iter().all(|f| f.exists()));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn accepts_both_names() {
+        assert_eq!(said_version("verso 0.7.1\n"), Some("0.7.1"));
+        assert_eq!(said_version("sinap 0.8.0\n"), Some("0.8.0"));
+        assert_eq!(said_version("outro 0.8.0"), None);
     }
 
     #[test]
