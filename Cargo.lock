@@ -3046,6 +3046,43 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e"
 
 [[package]]
+name = "sinap"
+version = "0.8.0"
+dependencies = [
+ "base64 0.22.1",
+ "clap",
+ "cosmic-text",
+ "crossterm",
+ "dirs",
+ "embed-resource",
+ "flate2",
+ "futures-util",
+ "image",
+ "ksni",
+ "libc",
+ "lyricsmpris",
+ "ratatui",
+ "reqwest",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "smithay-client-toolkit",
+ "tar",
+ "tiny-skia",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
+ "toml_edit 0.25.22+spec-1.1.0",
+ "unicode-width",
+ "urlencoding",
+ "wayland-client",
+ "wayland-protocols",
+ "windows",
+ "x11rb",
+ "zbus",
+]
+
+[[package]]
 name = "siphasher"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4003,43 +4040,6 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
-
-[[package]]
-name = "verso"
-version = "0.7.1"
-dependencies = [
- "base64 0.22.1",
- "clap",
- "cosmic-text",
- "crossterm",
- "dirs",
- "embed-resource",
- "flate2",
- "futures-util",
- "image",
- "ksni",
- "libc",
- "lyricsmpris",
- "ratatui",
- "reqwest",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2",
- "smithay-client-toolkit",
- "tar",
- "tiny-skia",
- "tokio",
- "toml 1.2.3+spec-1.1.0",
- "toml_edit 0.25.22+spec-1.1.0",
- "unicode-width",
- "urlencoding",
- "wayland-client",
- "wayland-protocols",
- "windows",
- "x11rb",
- "zbus",
-]
 
 [[package]]
 name = "vswhom"

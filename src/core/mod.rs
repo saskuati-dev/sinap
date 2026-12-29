@@ -7,6 +7,7 @@ pub mod engine;
 pub mod lang;
 pub mod menu;
 pub mod players;
+pub mod renamed;
 pub mod settings;
 pub mod songs;
 pub mod startup;

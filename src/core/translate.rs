@@ -14,7 +14,7 @@ const MAX_BYTES: usize = 60_000;
 fn saved(lines: &[String], to: &str) -> Option<PathBuf> {
     let sum = Sha256::digest(format!("{to}\n{}", lines.join("\n")));
     let name: String = sum.iter().take(16).map(|b| format!("{b:02x}")).collect();
-    dirs::cache_dir().map(|d| d.join("verso/traducoes").join(name + ".json"))
+    dirs::cache_dir().map(|d| d.join("sinap/traducoes").join(name + ".json"))
 }
 
 /// Uma tradução por verso; vazia onde não há o que mostrar.

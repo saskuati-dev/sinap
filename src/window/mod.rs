@@ -27,7 +27,7 @@ const BEHIND: [u8; 3] = [51; 3];
 
 /// Quem tem este nome no barramento é a janela aberta.
 #[cfg(unix)]
-const BUS_NAME: &str = "io.github.saskuati_dev.Verso";
+const BUS_NAME: &str = "io.github.saskuati_dev.Sinap";
 
 type Failure = Box<dyn std::error::Error>;
 
@@ -49,6 +49,6 @@ async fn only_one() -> Result<zbus::Connection, Failure> {
     let flags = zbus::fdo::RequestNameFlags::DO_NOT_QUEUE;
     match bus.request_name_with_flags(BUS_NAME, flags).await {
         Ok(_) => Ok(bus),
-        Err(_) => Err(crate::core::lang::t("A janela do verso já está aberta.").into()),
+        Err(_) => Err(crate::core::lang::t("A janela do sinap já está aberta.").into()),
     }
 }

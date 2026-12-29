@@ -6,7 +6,7 @@ use std::{env, path::PathBuf, process::Command};
 fn main() {
     if env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "windows") {
         println!("cargo:rerun-if-changed=packaging/windows");
-        embed_resource::compile("packaging/windows/verso.rc", embed_resource::NONE).manifest_required().unwrap();
+        embed_resource::compile("packaging/windows/sinap.rc", embed_resource::NONE).manifest_required().unwrap();
         return;
     }
     println!("cargo:rerun-if-changed=win/keys.rs");

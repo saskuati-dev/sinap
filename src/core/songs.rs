@@ -23,7 +23,7 @@ pub struct Songs {
 
 impl Songs {
     pub fn load() -> Self {
-        let dir = dirs::data_dir().map(|d| d.join("verso"));
+        let dir = dirs::data_dir().map(|d| d.join("sinap"));
         let read = |name: &str| std::fs::read_to_string(dir.as_ref()?.join(name)).ok();
         let map = read("musicas.json").and_then(|s| serde_json::from_str(&s).ok()).or_else(|| {
             // Formato da versão 0.1: só o atraso.

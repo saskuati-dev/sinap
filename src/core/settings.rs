@@ -1,4 +1,4 @@
-//! Configuração do verso: `~/.config/verso/config.toml`.
+//! Configuração do Sinap: `~/.config/sinap/config.toml`.
 //!
 //! O arquivo pode ser editado à mão (é relido sozinho) ou pela tela de ajustes,
 //! que troca só o valor mexido e preserva comentários.
@@ -443,10 +443,10 @@ impl Item {
             Self::Atraso => t("Atraso padrão da letra").into(),
             Self::AtrasoMusica => t("Atraso desta música").into(),
             Self::Idioma => t("Idioma").into(),
-            Self::Atualizar => t("Atualizar o verso").into(),
+            Self::Atualizar => t("Atualizar o sinap").into(),
             Self::Procurar => t("Procurar atualizações").into(),
             Self::Fontes => t("Fontes da letra").into(),
-            Self::Sair => t("Sair do verso").into(),
+            Self::Sair => t("Sair do sinap").into(),
             Self::Provider(p) => p.into(),
         }
     }
@@ -639,7 +639,7 @@ fn round2(v: f64) -> f64 {
 }
 
 fn file() -> Option<PathBuf> {
-    dirs::config_dir().map(|d| d.join("verso/config.toml"))
+    dirs::config_dir().map(|d| d.join("sinap/config.toml"))
 }
 
 /// Idioma escolhido, sem criar nem mudar o arquivo.
@@ -746,7 +746,7 @@ mod tests {
 
     #[test]
     fn saving_keeps_comments_and_survives_bad_files() {
-        let dir = std::env::temp_dir().join(format!("verso-teste-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("sinap-teste-{}", std::process::id()));
         let file = dir.join("config.toml");
         let _ = std::fs::remove_dir_all(&dir);
         let (mut s, err) = Store::at(Some(file.clone()));

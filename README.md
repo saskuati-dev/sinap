@@ -1,4 +1,6 @@
-# verso
+# sinap
+
+***S**inap **I**s **N**ot **A** **P**layer*: it plays nothing, it follows whatever does.
 
 Synced lyrics, cover art and controls in a **floating window** or in your
 terminal, for **any media player** on Linux and Windows: Spotify, VLC, mpv,
@@ -56,16 +58,16 @@ cover, and the vinyl, the tape reels and the synthwave skyline move while the so
 
 ## Install
 
-Get it from [Releases](https://github.com/saskuati-dev/verso/releases):
+Get it from [Releases](https://github.com/saskuati-dev/sinap/releases):
 
 | System | How |
 |---|---|
-| Fedora, openSUSE | `sudo dnf install ./verso-*.rpm` (or `zypper`) |
-| Debian 12+, Ubuntu 22.04+ | `sudo apt install ./verso_*.deb` |
+| Fedora, openSUSE | `sudo dnf install ./sinap-*.rpm` (or `zypper`) |
+| Debian 12+, Ubuntu 22.04+ | `sudo apt install ./sinap_*.deb` |
 | Arch | `makepkg -si` with `packaging/PKGBUILD` |
-| Any distro (glibc 2.35+) | `chmod +x verso-*.AppImage` and open it |
-| Windows 10 (1809) or 11 | download and open `verso-*-windows-x86_64.exe` |
-| Other (glibc 2.35+) | extract the `.tar.gz` and copy `verso` to your `PATH` |
+| Any distro (glibc 2.35+) | `chmod +x sinap-*.AppImage` and open it |
+| Windows 10 (1809) or 11 | download and open `sinap-*-windows-x86_64.exe` |
+| Other (glibc 2.35+) | extract the `.tar.gz` and copy `sinap` to your `PATH` |
 
 The `.exe` is not signed, so Windows may warn that it does not know the author:
 *More info → Run anyway*.
@@ -73,11 +75,14 @@ The `.exe` is not signed, so Windows may warn that it does not know the author:
 ### Updates
 
 The `.exe`, the AppImage and the standalone binary update themselves: on start
-and once a day, verso asks GitHub for a newer version, downloads it, verifies it,
+and once a day, sinap asks GitHub for a newer version, downloads it, verifies it,
 replaces the file and reopens itself in the new version. When installed from a
-`.deb`, `.rpm` or Arch package, it only tells you. You can change this in the settings (*Update verso*: automatic, notify only or
+`.deb`, `.rpm` or Arch package, it only tells you. You can change this in the settings (*Update sinap*: automatic, notify only or
 never). To check right away, use *Check for updates* in the settings or run
-`verso --atualizar`.
+`sinap --atualizar`.
+
+sinap was called **verso** up to version 0.7. Your settings and the delays saved per
+song come along the first time it opens.
 
 ### From source
 
@@ -86,10 +91,10 @@ never). To check right away, use *Check for updates* in the settings or run
 
 ## Usage
 
-    verso --janela         floating window, above the others
-    verso                  in the terminal
-    verso --fontes         list the open sources
-    verso --fonte firefox  follow a single source
+    sinap --janela         floating window, above the others
+    sinap                  in the terminal
+    sinap --fontes         list the open sources
+    sinap --fonte firefox  follow a single source
 
 ### Window
 
@@ -131,18 +136,18 @@ in other terminals.
 
 Almost everything is in the settings (button or `c` key), split into four topics
 (switch with the arrows, or `Tab` in the terminal), and in the commented
-file `~/.config/verso/config.toml`, applied as soon as you save it: monitor,
+file `~/.config/sinap/config.toml`, applied as soon as you save it: monitor,
 position, theme, opacity, blur, corners, background color, text, color, default delay, order
 of the lyrics sources and players to ignore.
 
 ### Language
 
-verso follows the system language and is available in Portuguese, English, Spanish,
+sinap follows the system language and is available in Portuguese, English, Spanish,
 French, German, Italian, Japanese, Korean, Chinese and Russian. Change it in *Language*, in the settings.
 
 ### Move to the music
 
-With the *Synthwave* and *Classic player* themes, verso listens to the computer's sound
+With the *Synthwave* and *Classic player* themes, sinap listens to the computer's sound
 output while a song plays, to follow the beat. It does not use the microphone, and nothing
 is recorded or sent. On Linux this needs PipeWire (`pw-record`) and does not change the
 sample rate your player uses. On Windows, players in exclusive mode can't be heard; the
@@ -154,13 +159,13 @@ The *Liquid glass* theme in the settings gives the window a glass look and takes
 opacity, blur and corners. Every system gets the edge that catches the light.
 
 On Windows (10 2004 or newer) the background is also blurred and bends at the
-edge, like a lens. To do that, verso captures the monitor it is on, in memory
+edge, like a lens. To do that, sinap captures the monitor it is on, in memory
 only and only while the glass is on; nothing is saved or sent. Meanwhile the
 window does not show up in screenshots, recordings or screen sharing, and Windows
 10 may draw a yellow border around the monitor.
 
 On KDE Plasma you get the blur; for the bending, KWin needs an effect that lives
-in [`kwin/`](kwin) and only acts on verso's window. With KWin's development
+in [`kwin/`](kwin) and only acts on sinap's window. With KWin's development
 packages installed, run this:
 
 ```sh
@@ -169,13 +174,13 @@ sudo pacman -S --needed git base-devel cmake extra-cmake-modules kwin vulkan-hea
 # Fedora
 sudo dnf install git cmake gcc-c++ extra-cmake-modules kwin-devel
 
-git clone https://github.com/saskuati-dev/verso
-cd verso
+git clone https://github.com/saskuati-dev/sinap
+cd sinap
 kwin/instalar.sh
 ```
 
-Then reopen verso. KWin only accepts effects built for its exact version, so run
-the script again after KWin is updated; until then verso falls back to the
+Then reopen sinap. KWin only accepts effects built for its exact version, so run
+the script again after KWin is updated; until then sinap falls back to the
 regular blur.
 
 ## Windows
@@ -183,7 +188,7 @@ regular blur.
 Reads the programs that appear in the system's media controls (Spotify,
 browsers...). Opened with a click, it shows the floating window; started from a
 terminal, it uses the terminal. The settings file is
-`%APPDATA%\verso\config.toml`. The background is only blurred with liquid glass.
+`%APPDATA%\sinap\config.toml`. The background is only blurred with liquid glass.
 
 ## Privacy
 

@@ -53,6 +53,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("{}", core::update::check(true).await?.text());
         return Ok(());
     }
+    core::renamed::bring();
+    core::lang::set(&core::settings::language());
     #[cfg(windows)]
     core::update::clean();
     #[cfg(unix)]
@@ -93,7 +95,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             if found.is_none() && core::update::reopened() {
                 None
             } else {
-                Some(found.ok_or(tf("Nenhuma fonte aberta com \"{}\". Veja: verso --fontes", &[&f]))?.service.clone())
+                Some(found.ok_or(tf("Nenhuma fonte aberta com \"{}\". Veja: sinap --fontes", &[&f]))?.service.clone())
             }
         }
         None => None,

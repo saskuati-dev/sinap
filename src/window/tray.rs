@@ -17,15 +17,15 @@ impl Icon {
 
 impl ksni::Tray for Icon {
     fn id(&self) -> String {
-        "verso".into()
+        "sinap".into()
     }
 
     fn title(&self) -> String {
-        "Verso".into()
+        "Sinap".into()
     }
 
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
-        let Ok(img) = image::load_from_memory(include_bytes!("../../packaging/verso-48.png")) else { return vec![] };
+        let Ok(img) = image::load_from_memory(include_bytes!("../../packaging/sinap-48.png")) else { return vec![] };
         let (width, height) = (img.width() as i32, img.height() as i32);
         let mut data = img.into_rgba8().into_vec();
         for p in data.chunks_exact_mut(4) {

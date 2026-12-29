@@ -1,5 +1,5 @@
 #!/bin/sh
-# Compila e instala o efeito do KWin que curva o fundo atrás do verso.
+# Compila e instala o efeito do KWin que curva o fundo atrás do Sinap.
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 build=$(mktemp -d)
@@ -20,6 +20,6 @@ kwin() {
 kwin unloadEffect >/dev/null
 kwin loadEffect >/dev/null
 case $(kwin isEffectLoaded) in
-*true*) echo "Pronto. Reabra o verso com o liquid glass ligado." ;;
+*true*) echo "Pronto. Reabra o Sinap com o liquid glass ligado." ;;
 *) echo "Instalado, mas o KWin não carregou. Saia da sessão e entre de novo." ;;
 esac

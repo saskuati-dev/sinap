@@ -1,4 +1,6 @@
-# verso
+# sinap
+
+***S**inap **I**s **N**ot **A** **P**layer*: ele não toca nada, só acompanha quem toca.
 
 Letra sincronizada, capa e controles numa **janela flutuante** ou no terminal,
 para **qualquer player** no Linux e no Windows: Spotify, VLC, mpv, Firefox,
@@ -55,16 +57,16 @@ rolos da fita e a cidade do synthwave se mexem enquanto a música toca.
 
 ## Instalar
 
-Baixe em [Releases](https://github.com/saskuati-dev/verso/releases):
+Baixe em [Releases](https://github.com/saskuati-dev/sinap/releases):
 
 | Distro | Comando |
 |---|---|
-| Fedora, openSUSE | `sudo dnf install ./verso-*.rpm` (ou `zypper`) |
-| Debian 12+, Ubuntu 22.04+ | `sudo apt install ./verso_*.deb` |
+| Fedora, openSUSE | `sudo dnf install ./sinap-*.rpm` (ou `zypper`) |
+| Debian 12+, Ubuntu 22.04+ | `sudo apt install ./sinap_*.deb` |
 | Arch | `makepkg -si` com o `packaging/PKGBUILD` |
-| Qualquer uma (glibc 2.35+) | `chmod +x verso-*.AppImage` e abra |
-| Windows 10 (1809) ou 11 | baixe e abra o `verso-*-windows-x86_64.exe` |
-| Outras (glibc 2.35+) | extraia o `.tar.gz` e copie `verso` para o seu `PATH` |
+| Qualquer uma (glibc 2.35+) | `chmod +x sinap-*.AppImage` e abra |
+| Windows 10 (1809) ou 11 | baixe e abra o `sinap-*-windows-x86_64.exe` |
+| Outras (glibc 2.35+) | extraia o `.tar.gz` e copie `sinap` para o seu `PATH` |
 
 O `.exe` não tem assinatura paga, então o Windows pode avisar que não conhece o
 autor: *Mais informações → Executar assim mesmo*.
@@ -72,11 +74,14 @@ autor: *Mais informações → Executar assim mesmo*.
 ### Atualizações
 
 O `.exe`, o AppImage e o binário solto se atualizam sozinhos: ao abrir e uma vez
-por dia, o verso consulta o GitHub, baixa a versão nova, confere, troca o
+por dia, o sinap consulta o GitHub, baixa a versão nova, confere, troca o
 arquivo e reabre sozinho já atualizado. Instalado por `.deb`, `.rpm` ou
 pacote do Arch, ele só avisa. Para mudar, use os ajustes (sozinho, só avisar ou
 nunca). Para procurar na hora: ajustes → *Procurar atualizações*, ou
-`verso --atualizar`.
+`sinap --atualizar`.
+
+O sinap se chamava **verso** até a versão 0.7. Os ajustes e os atrasos salvos por
+música vêm junto na primeira vez que ele abre.
 
 ### Do código-fonte
 
@@ -85,10 +90,10 @@ nunca). Para procurar na hora: ajustes → *Procurar atualizações*, ou
 
 ## Usar
 
-    verso --janela         janela flutuante, sobre as outras
-    verso                  no terminal
-    verso --fontes         lista as fontes abertas
-    verso --fonte firefox  segue só uma fonte
+    sinap --janela         janela flutuante, sobre as outras
+    sinap                  no terminal
+    sinap --fontes         lista as fontes abertas
+    sinap --fonte firefox  segue só uma fonte
 
 ### Janela
 
@@ -130,18 +135,18 @@ nos outros terminais.
 
 Quase tudo está nos ajustes (botão ou tecla `c`), divididos em quatro assuntos
 (troque pelas setas, ou com `Tab` no terminal), e no arquivo comentado
-`~/.config/verso/config.toml`, que vale assim que é salvo: tela, posição,
+`~/.config/sinap/config.toml`, que vale assim que é salvo: tela, posição,
 tema, opacidade, fundo fosco, cantos, cor de fundo, letra, cor, atraso padrão, ordem
 das fontes de letra e players a ignorar.
 
 ### Idioma
 
-O verso segue o idioma do sistema e existe em português, inglês, espanhol, francês,
+O sinap segue o idioma do sistema e existe em português, inglês, espanhol, francês,
 alemão, italiano, japonês, coreano, chinês e russo. Para trocar: ajustes → *Idioma*.
 
 ### Animar com a música
 
-Nos temas *Synthwave* e *Player clássico*, o verso escuta a saída de som do computador
+Nos temas *Synthwave* e *Player clássico*, o sinap escuta a saída de som do computador
 enquanto a música toca, para seguir a batida. Não usa o microfone, e nada é gravado nem
 enviado. No Linux precisa do PipeWire (`pw-record`) e não muda a taxa de amostragem do
 player. No Windows, player em modo exclusivo não pode ser ouvido, e a animação segue
@@ -153,13 +158,13 @@ Nos ajustes, o tema *Liquid glass* dá à janela aparência de vidro e assume op
 fundo fosco e cantos. Em qualquer sistema vem a borda que pega luz.
 
 No Windows (10 2004 ou mais novo) o fundo também é desfocado e se curva na borda,
-como numa lente. Para isso o verso captura o monitor onde está, só na memória e só
+como numa lente. Para isso o sinap captura o monitor onde está, só na memória e só
 enquanto o vidro está ligado; nada é gravado nem enviado. Nesse tempo a janela não
 aparece em prints, gravações nem no compartilhamento de tela, e o Windows 10 pode
 mostrar uma borda amarela no monitor.
 
 No KDE Plasma vem o desfoque; para a curva, o KWin precisa de um efeito que
-fica em [`kwin/`](kwin) e só age na janela do verso. Com os pacotes de
+fica em [`kwin/`](kwin) e só age na janela do sinap. Com os pacotes de
 desenvolvimento do KWin rode:
 
 ```sh
@@ -168,13 +173,13 @@ sudo pacman -S --needed git base-devel cmake extra-cmake-modules kwin vulkan-hea
 # Fedora
 sudo dnf install git cmake gcc-c++ extra-cmake-modules kwin-devel
 
-git clone https://github.com/saskuati-dev/verso
-cd verso
+git clone https://github.com/saskuati-dev/sinap
+cd sinap
 kwin/instalar.sh
 ```
 
-Depois, reabra o verso. O KWin só aceita efeitos compilados para a versão exata
-dele: quando ele for atualizado, rode o script de novo. Enquanto isso o verso usa
+Depois, reabra o sinap. O KWin só aceita efeitos compilados para a versão exata
+dele: quando ele for atualizado, rode o script de novo. Enquanto isso o sinap usa
 o desfoque comum. Esse efeito é GPL-2.0-or-later, por derivar do desfoque do KWin.
 
 ## Windows
@@ -182,7 +187,7 @@ o desfoque comum. Esse efeito é GPL-2.0-or-later, por derivar do desfoque do KW
 Lê os programas que aparecem nos controles de mídia do sistema (Spotify,
 navegadores...). Aberto por um clique, mostra a janela flutuante; chamado
 de um terminal, usa o terminal. O arquivo de ajustes fica em
-`%APPDATA%\verso\config.toml`. O fundo só é desfocado com o liquid glass.
+`%APPDATA%\sinap\config.toml`. O fundo só é desfocado com o liquid glass.
 
 ## Privacidade
 

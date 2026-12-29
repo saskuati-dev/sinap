@@ -63,7 +63,7 @@ impl Order {
         (Self::Next, "Próxima música"),
         (Self::Full, "Tela cheia"),
         (Self::Settings, "Ajustes"),
-        (Self::Quit, "Sair do verso"),
+        (Self::Quit, "Sair do sinap"),
     ];
 }
 

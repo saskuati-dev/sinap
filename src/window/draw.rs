@@ -78,7 +78,7 @@ pub struct View {
     pub big: Option<f32>,
     /// O sistema desfoca o que está atrás da janela.
     pub blur: bool,
-    /// O que está atrás, quando é o verso que desenha o vidro, e onde a janela
+    /// O que está atrás, quando é o Sinap que desenha o vidro, e onde a janela
     /// fica dentro dessa imagem.
     #[cfg(windows)]
     pub behind: Option<(super::backdrop::Shot, (i32, i32))>,
@@ -1131,7 +1131,7 @@ impl Scene<'_> {
         let pad = if self.aero { 15.0 } else { PAD };
         let title = Area::new(x0 + pad, area.y + if self.aero { 5.0 } else { 1.0 }, area.w - pad * 2.0, rh);
         let k = Self::key(app.menu_title(), size, true);
-        // "‹ Ajustes" volta; o × fecha o verso.
+        // "‹ Ajustes" volta; o × fecha o Sinap.
         let x = x0 + rh * 0.7 + pad;
         let back = Area::new(x0, title.y, x - x0 + self.width(&k), rh);
         self.button(v, Area { w: x - x0, ..back }, Hit::Back, Icon::Left);

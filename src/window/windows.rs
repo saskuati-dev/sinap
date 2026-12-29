@@ -68,13 +68,13 @@ fn tray_icon(hwnd: HWND) -> NOTIFYICONDATAW {
         uCallbackMessage: TRAY_EVENT,
         ..Default::default()
     };
-    // SAFETY: 1 é o número do ícone em `verso.rc`.
+    // SAFETY: 1 é o número do ícone em `sinap.rc`.
     unsafe {
         if let Ok(m) = GetModuleHandleW(None) {
             d.hIcon = LoadIconW(Some(m.into()), PCWSTR(1 as *const u16)).unwrap_or_default();
         }
     }
-    for (d, s) in d.szTip.iter_mut().zip("Verso".encode_utf16()) {
+    for (d, s) in d.szTip.iter_mut().zip("Sinap".encode_utf16()) {
         *d = s;
     }
     d
@@ -217,15 +217,15 @@ fn serve(ready: std::sync::mpsc::Sender<windows::core::Result<isize>>) {
             let class = WNDCLASSW {
                 lpfnWndProc: Some(on_message),
                 hInstance: module.into(),
-                lpszClassName: w!("verso"),
+                lpszClassName: w!("sinap"),
                 ..Default::default()
             };
             RegisterClassW(&class);
             let style = WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST;
             CreateWindowExW(
                 style,
-                w!("verso"),
-                w!("Verso"),
+                w!("sinap"),
+                w!("Sinap"),
                 WS_POPUP,
                 0,
                 0,
@@ -320,7 +320,7 @@ impl Window {
             // Ao abrir já ligado, quem ligou já sabe.
             if self.shown && !self.told && matches!(self.behind, Behind::On(_)) {
                 self.told = true;
-                p.app.say(t("Com o vidro, o verso não aparece em prints e gravações"));
+                p.app.say(t("Com o vidro, o sinap não aparece em prints e gravações"));
             }
         }
         if let Behind::On(b) = &mut self.behind {
@@ -457,9 +457,9 @@ fn smooth(on: bool, now: &mut bool) {
 pub async fn run(pinned: Option<String>) -> Result<(), Failure> {
     // SAFETY: o nome é constante; o mutex fica aberto até a janela fechar.
     let one = unsafe {
-        let m = CreateMutexW(None, false, w!("verso-janela"))?;
+        let m = CreateMutexW(None, false, w!("sinap-janela"))?;
         if GetLastError() == ERROR_ALREADY_EXISTS {
-            return Err(t("A janela do verso já está aberta.").into());
+            return Err(t("A janela do sinap já está aberta.").into());
         }
         m
     };
@@ -574,5 +574,5 @@ pub async fn run(pinned: Option<String>) -> Result<(), Failure> {
 /// Mostra um erro a quem não tem um terminal aberto.
 pub fn complain(m: &str) {
     // SAFETY: os textos vivem até a caixa fechar.
-    unsafe { MessageBoxW(None, &windows::core::HSTRING::from(m), w!("Verso"), MB_ICONERROR) };
+    unsafe { MessageBoxW(None, &windows::core::HSTRING::from(m), w!("Sinap"), MB_ICONERROR) };
 }

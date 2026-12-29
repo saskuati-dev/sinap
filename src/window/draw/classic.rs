@@ -42,7 +42,7 @@ impl Scene<'_> {
     pub(super) fn strip(&mut self, _app: &App, v: &View, all: Area, size: f32) {
         let u = dot(size);
         let (y, h) = (3.0 * u, 15.0 * u);
-        let k = Self::key("VERSO", small(size), true);
+        let k = Self::key("SINAP", small(size), true);
         let w = self.width(&k);
         let mid = (all.w / 2.0).round();
         let buttons = all.w - 48.0 * u;

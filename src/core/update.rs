@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::Duration;
 
-/// O programa vai se chamar Sinap: a atualização vale com o nome de antes e com o novo.
+/// O Sinap se chamava Verso até a 0.7: a atualização vale com os dois nomes.
 const NAMES: [&str; 2] = ["sinap", "verso"];
 const REPOS: [&str; 2] = ["https://github.com/saskuati-dev/sinap/", "https://github.com/saskuati-dev/verso/"];
 /// Pelo número, que continua o mesmo quando o repositório muda de nome. Só muda em compilações de teste.
@@ -57,10 +57,10 @@ impl Outcome {
     pub fn text(&self) -> String {
         match self {
             Self::Latest => tf("Você já tem a última versão ({})", &[&CURRENT]),
-            Self::Installed(v) => tf("Verso {} instalado. Vale quando abrir de novo", &[v]),
+            Self::Installed(v) => tf("Sinap {} instalado. Vale quando abrir de novo", &[v]),
             Self::Available(v) => match install() {
-                Install::System => tf("Verso {} disponível em {}", &[v, &format!("{}releases", REPOS[1])]),
-                _ => tf("Verso {} disponível. Instale pelos ajustes", &[v]),
+                Install::System => tf("Sinap {} disponível em {}", &[v, &format!("{}releases", REPOS[0])]),
+                _ => tf("Sinap {} disponível. Instale pelos ajustes", &[v]),
             },
         }
     }
@@ -70,12 +70,13 @@ impl Outcome {
 static DONE: OnceLock<String> = OnceLock::new();
 /// O arquivo trocado: depois da troca, o sistema já não sabe dizer qual é.
 static TARGET: OnceLock<PathBuf> = OnceLock::new();
-/// Avisa a versão nova de que ela foi aberta por uma atualização.
+/// Avisa a versão nova de que ela foi aberta por uma atualização. Fica com o nome antigo: é a
+/// 0.7 que abre a 0.8.
 const REOPENED: &str = "VERSO_REABERTO";
 
 /// Recado da versão nova ao abrir.
 pub fn updated() -> String {
-    tf("Verso atualizado para a versão {}", &[&CURRENT])
+    tf("Sinap atualizado para a versão {}", &[&CURRENT])
 }
 
 pub fn reopened() -> bool {
@@ -119,7 +120,7 @@ fn newer(found: &str, current: &str) -> bool {
 }
 
 fn can_write(dir: &Path) -> bool {
-    let probe = dir.join(format!(".verso-{}.teste", std::process::id()));
+    let probe = dir.join(format!(".sinap-{}.teste", std::process::id()));
     let ok = std::fs::write(&probe, "").is_ok();
     let _ = std::fs::remove_file(probe);
     ok
@@ -159,7 +160,7 @@ pub fn can_install() -> bool {
 
 fn client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
-        .user_agent(concat!("verso/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("sinap/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(Duration::from_secs(10))
         .read_timeout(Duration::from_secs(30))
         .https_only(!TESTING)
@@ -189,7 +190,7 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// A versão em `verso 0.7.0`, a resposta do programa a `--version`.
+/// A versão em `sinap 0.8.0`, a resposta do programa a `--version`.
 fn said_version(said: &str) -> Option<&str> {
     said.trim().split_once(' ').filter(|(name, _)| NAMES.contains(name)).map(|(_, v)| v)
 }
@@ -216,7 +217,7 @@ fn unpack(gz: &[u8]) -> Result<Vec<u8>, String> {
 fn replace(target: &Path, bytes: &[u8], version: &str) -> Result<(), String> {
     let dir = target.parent().ok_or(t("Pasta inválida"))?;
     let ext = if cfg!(windows) { ".exe" } else { "" };
-    let new = dir.join(format!(".verso-{}-novo{ext}", std::process::id()));
+    let new = dir.join(format!(".sinap-{}-novo{ext}", std::process::id()));
     let run = || -> Result<(), String> {
         let text = |e: std::io::Error| tf("Não consegui instalar a atualização: {}", &[&e]);
         {
@@ -263,7 +264,7 @@ pub fn clean() {
     }
 }
 
-/// `verso-0.4.0-x86_64_<32 dígitos>.AppImage`: cópia que o AppImageLauncher guardou.
+/// `sinap-0.8.0-x86_64_<32 dígitos>.AppImage`: cópia que o AppImageLauncher guardou.
 #[cfg(unix)]
 fn launcher_copy(p: &Path) -> bool {
     let name = p.file_name().and_then(|n| n.to_str()).and_then(|n| n.strip_suffix(".AppImage"));
@@ -369,7 +370,7 @@ mod tests {
     #[test]
     fn removes_only_older_launcher_copies() {
         use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("verso-copias-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("sinap-copias-{}", std::process::id()));
         let links = dir.join("atalhos");
         std::fs::create_dir_all(&links).unwrap();
         let put = |name: String, says: &str| {

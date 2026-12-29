@@ -1,5 +1,5 @@
 /*
-    Vidro do verso: desfoca de leve o que está atrás da janela do verso e o
+    Vidro do Sinap: desfoca de leve o que está atrás da janela do Sinap e o
     entorta perto da borda, como uma lente. Não toca em nenhuma outra janela.
 
     A captura do fundo e o desfoque (dual Kawase) seguem o efeito Blur do KWin.
@@ -219,7 +219,7 @@ public:
     }
 
 private:
-    /// O verso pede vidro com um desfoque de lado r colado por fora do canto da
+    /// O Sinap pede vidro com um desfoque de lado r colado por fora do canto da
     /// janela, (-r, -r, r, r): o efeito Blur não desenha nada ali, e r é o raio.
     static int wanted(EffectWindow *w)
     {

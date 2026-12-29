@@ -1,6 +1,6 @@
 //! O que está atrás da janela no Windows, para o liquid glass.
 //!
-//! O sistema não entrega isso a uma janela transparente, então o verso captura o
+//! O sistema não entrega isso a uma janela transparente, então o Sinap captura o
 //! monitor onde está. Para não filmar a si mesmo ele sai das capturas de tela, e
 //! por isso também não aparece em prints e gravações enquanto o vidro está ligado.
 
@@ -360,7 +360,7 @@ mod tests {
     }
 
     /// Precisa de um Windows de verdade: uma janela rosa com faixas atrás, uma verde
-    /// em camadas (como a do verso) na frente. A captura só pode ver a de trás.
+    /// em camadas (como a do Sinap) na frente. A captura só pode ver a de trás.
     #[test]
     #[ignore = "precisa de uma área de trabalho do Windows"]
     fn vidro_real() {
@@ -382,12 +382,12 @@ mod tests {
             let class = WNDCLASSW {
                 lpfnWndProc: Some(plain),
                 hbrBackground: brush,
-                lpszClassName: w!("verso-teste"),
+                lpszClassName: w!("sinap-teste"),
                 ..Default::default()
             };
             RegisterClassW(&class);
             let make = |style, x, y, w, h| {
-                let name = w!("verso-teste");
+                let name = w!("sinap-teste");
                 CreateWindowExW(style, name, name, WS_POPUP, x, y, w, h, None, None, None, None).unwrap()
             };
             let back = make(WS_EX_TOPMOST | WS_EX_NOACTIVATE, x - 80, y - 80, w + 160, h + 160);

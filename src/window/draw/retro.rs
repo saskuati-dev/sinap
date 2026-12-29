@@ -247,9 +247,9 @@ impl Scene<'_> {
         x -= wide;
         self.push(v, Area::new(x, y, wide, side), Hit::Settings, TUNE, u);
         let name = match (&app.menu, &app.player) {
-            (Some(_), _) => format!("{} - verso", app.menu_title()),
-            (_, Some(p)) if !p.title.is_empty() => format!("{} - verso", p.title),
-            _ => "verso".into(),
+            (Some(_), _) => format!("{} - sinap", app.menu_title()),
+            (_, Some(p)) if !p.title.is_empty() => format!("{} - sinap", p.title),
+            _ => "sinap".into(),
         };
         let from = a.x + 18.0 * u;
         let k = Self::key(&name, small(size).round(), true);

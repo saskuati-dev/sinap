@@ -41,7 +41,7 @@ impl Keys {
     }
 
     fn start(&mut self) -> std::io::Result<()> {
-        let dir = dirs::runtime_dir().unwrap_or_else(std::env::temp_dir).join("verso");
+        let dir = dirs::runtime_dir().unwrap_or_else(std::env::temp_dir).join("sinap");
         std::fs::create_dir_all(&dir)?;
         let exe = dir.join("qobuz-keys.exe");
         if std::fs::read(&exe).ok().as_deref() != Some(HELPER) {

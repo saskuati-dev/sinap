@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Verso
+Name=Sinap
 Comment=Letra, capa e controles para qualquer player
 Comment[en]=Lyrics, cover and controls for any media player
 Comment[es]=Letra, carátula y controles para cualquier reproductor
@@ -11,8 +11,8 @@ Comment[ko]=모든 플레이어의 가사, 커버, 재생 제어
 Comment[ja]=あらゆるプレーヤーの歌詞・ジャケット・操作
 Comment[zh]=为任意播放器显示歌词、封面和控制
 Comment[ru]=Текст, обложка и управление для любого плеера
-Exec=verso --janela
-Icon=verso
+Exec=sinap --janela
+Icon=sinap
 Terminal=false
 Categories=AudioVideo;Audio;
 Keywords=letra;lyrics;mpris;karaoke;

@@ -82,14 +82,14 @@ fn capture(wanted: impl Fn() -> bool + Send + Sync + 'static, mut push: impl FnM
     use std::os::unix::process::CommandExt;
     use std::process::{Command, Stdio};
     const PROPS: &str = r#"{ stream.capture.sink = true, node.passive = true, node.rate = "", stream.monitor = true,
-        node.name = "verso", application.name = "verso", media.name = "verso" }"#;
+        node.name = "sinap", application.name = "sinap", media.name = "sinap" }"#;
     // Versões antigas não conhecem --raw e mandam um cabeçalho .au antes do som.
     let wanted = Arc::new(wanted);
     for raw in [true, false] {
         let mut c = Command::new("pw-record");
         c.args(raw.then_some("--raw")).args(["--format", "f32", "--channels", "1", "--rate", "48000"]);
         c.args(["--latency", "8192", "-P", PROPS, "-"]);
-        // Se o verso cair, o gravador vai junto.
+        // Se o Sinap cair, o gravador vai junto.
         // SAFETY: entre o fork e o exec só há esta chamada ao sistema.
         #[cfg(target_os = "linux")]
         unsafe {

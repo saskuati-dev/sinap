@@ -15,17 +15,17 @@ jobs:
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: cargo test --release --locked --workspace
       - run: cargo test --release --locked -p lyricsmpris --lib -- --ignored sessao_real
-      - run: cargo test --release --locked -p verso -- --ignored --nocapture vidro_real
+      - run: cargo test --release --locked -p sinap -- --ignored --nocapture vidro_real
       - uses: actions/upload-artifact@v4
         with:
           name: vidro
           path: vidro.png
       - run: cargo build --release --locked
-      - run: target/release/verso.exe --fontes
+      - run: target/release/sinap.exe --fontes
       - uses: actions/upload-artifact@v4
         with:
           name: exe
-          path: target/release/verso.exe
+          path: target/release/sinap.exe
   pacotes:
     needs: windows
     runs-on: ubuntu-22.04 # glibc antiga: o binário abre em mais distros
@@ -39,7 +39,7 @@ jobs:
       - run: cargo test --release --locked
       - run: cargo build --release --locked
       - run: cargo install --locked cargo-deb cargo-generate-rpm
-      - run: packaging/pacotes.sh target/release/verso verso.exe
+      - run: packaging/pacotes.sh target/release/sinap sinap.exe
       - uses: actions/upload-artifact@v4
         with:
           name: pacotes

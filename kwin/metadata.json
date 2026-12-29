@@ -1,11 +1,11 @@
 {
     "KPlugin": {
         "Category": "Appearance",
-        "Description": "Refracts what is behind the verso lyrics window, like a glass lens",
-        "Description[pt_BR]": "Distorce o que está atrás da janela de letras verso, como uma lente de vidro",
+        "Description": "Refracts what is behind the Sinap lyrics window, like a glass lens",
+        "Description[pt_BR]": "Distorce o que está atrás da janela de letras do Sinap, como uma lente de vidro",
         "EnabledByDefault": true,
         "License": "GPL",
-        "Name": "Verso Glass",
-        "Name[pt_BR]": "Vidro do verso"
+        "Name": "Sinap Glass",
+        "Name[pt_BR]": "Vidro do Sinap"
     }
 }

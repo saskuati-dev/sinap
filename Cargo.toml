@@ -1,9 +1,9 @@
 [package]
-name = "verso"
-version = "0.7.1"
+name = "sinap"
+version = "0.8.0"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/saskuati-dev/verso"
+repository = "https://github.com/saskuati-dev/sinap"
 readme = "README.md"
 authors = ["saskuati-dev"]
 description = "Letra, capa e controles para qualquer player, numa janela flutuante ou no terminal"
@@ -69,25 +69,31 @@ section = "sound"
 depends = "libc6 (>= 2.35), libgcc-s1"
 # pw-record, para os temas que se mexem com o som.
 recommends = "pipewire-bin"
+# O pacote se chamava verso até a 0.7.
+conflicts = "verso (<< 0.8)"
+replaces = "verso (<< 0.8)"
 assets = [
-  ["target/release/verso", "usr/bin/", "755"],
-  ["packaging/verso.desktop", "usr/share/applications/", "644"],
-  ["packaging/verso.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
-  ["packaging/verso-qobuz.service", "usr/lib/systemd/user/", "644"],
-  ["README.md", "usr/share/doc/verso/", "644"],
-  ["LICENSE", "usr/share/doc/verso/", "644"],
-  ["crates/lyricsmpris/LICENSE", "usr/share/doc/verso/LICENSE.lyricsmpris", "644"],
-  ["assets/fonts/*.txt", "usr/share/doc/verso/", "644"],
+  ["target/release/sinap", "usr/bin/", "755"],
+  ["packaging/sinap.desktop", "usr/share/applications/", "644"],
+  ["packaging/sinap.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
+  ["packaging/sinap-qobuz.service", "usr/lib/systemd/user/", "644"],
+  ["README.md", "usr/share/doc/sinap/", "644"],
+  ["LICENSE", "usr/share/doc/sinap/", "644"],
+  ["crates/lyricsmpris/LICENSE", "usr/share/doc/sinap/LICENSE.lyricsmpris", "644"],
+  ["assets/fonts/*.txt", "usr/share/doc/sinap/", "644"],
 ]
 
 [package.metadata.generate-rpm]
 assets = [
-  { source = "target/release/verso", dest = "/usr/bin/", mode = "755" },
-  { source = "packaging/verso.desktop", dest = "/usr/share/applications/", mode = "644" },
-  { source = "packaging/verso.svg", dest = "/usr/share/icons/hicolor/scalable/apps/", mode = "644" },
-  { source = "packaging/verso-qobuz.service", dest = "/usr/lib/systemd/user/", mode = "644" },
-  { source = "README.md", dest = "/usr/share/doc/verso/", mode = "644" },
-  { source = "LICENSE", dest = "/usr/share/doc/verso/", mode = "644" },
-  { source = "crates/lyricsmpris/LICENSE", dest = "/usr/share/doc/verso/LICENSE.lyricsmpris", mode = "644" },
-  { source = "assets/fonts/*.txt", dest = "/usr/share/doc/verso/", mode = "644" },
+  { source = "target/release/sinap", dest = "/usr/bin/", mode = "755" },
+  { source = "packaging/sinap.desktop", dest = "/usr/share/applications/", mode = "644" },
+  { source = "packaging/sinap.svg", dest = "/usr/share/icons/hicolor/scalable/apps/", mode = "644" },
+  { source = "packaging/sinap-qobuz.service", dest = "/usr/lib/systemd/user/", mode = "644" },
+  { source = "README.md", dest = "/usr/share/doc/sinap/", mode = "644" },
+  { source = "LICENSE", dest = "/usr/share/doc/sinap/", mode = "644" },
+  { source = "crates/lyricsmpris/LICENSE", dest = "/usr/share/doc/sinap/LICENSE.lyricsmpris", mode = "644" },
+  { source = "assets/fonts/*.txt", dest = "/usr/share/doc/sinap/", mode = "644" },
 ]
+
+[package.metadata.generate-rpm.obsoletes]
+verso = "< 0.8"

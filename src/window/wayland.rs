@@ -87,7 +87,7 @@ struct Window {
     panel: Panel,
 }
 
-/// O efeito `verso_vidro` está ligado no KWin?
+/// O efeito `verso_vidro` está ligado no KWin? Guarda o nome antigo para quem já o instalou.
 async fn has_lens(bus: &zbus::Connection) -> bool {
     let ask = bus.call_method(
         Some("org.kde.KWin"),
@@ -112,11 +112,11 @@ pub struct Desk {
 
 pub fn connect() -> Result<Desk, Failure> {
     let conn = Connection::connect_to_env()
-        .map_err(|_| t("Não achei um ambiente Wayland / X11. No terminal, use: verso --terminal"))?;
+        .map_err(|_| t("Não achei um ambiente Wayland / X11. No terminal, use: sinap --terminal"))?;
     let (globals, queue) = registry_queue_init(&conn)?;
     let qh = queue.handle();
     let layers = LayerShell::bind(&globals, &qh).map_err(|_| {
-        t("Este ambiente não permite janelas flutuantes de aplicativos (falta layer-shell). Use: verso --terminal")
+        t("Este ambiente não permite janelas flutuantes de aplicativos (falta layer-shell). Use: sinap --terminal")
     })?;
     Ok(Desk { conn, globals, queue, layers })
 }
@@ -233,7 +233,7 @@ impl Window {
             surface.set_input_region(Some(Region::new(&self.compositor)?.wl_region()));
         }
         let scale = self.outputs.info(output).map_or(1, |i| i.scale_factor.max(1)) as u32;
-        let layer = self.layers.create_layer_surface(qh, surface, self.layer(), Some("verso"), Some(output));
+        let layer = self.layers.create_layer_surface(qh, surface, self.layer(), Some("sinap"), Some(output));
         layer.set_anchor(Anchor::LEFT | Anchor::BOTTOM);
         layer.set_keyboard_interactivity(KeyboardInteractivity::None);
         layer.set_size(g.w as u32, g.h as u32);
