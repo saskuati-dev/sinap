@@ -6,6 +6,12 @@ Chrome... Feito em Rust.
 
 [English](README.md)
 
+<p align="center">
+<img src="docs/themes/liquid-glass.webp" alt="Liquid glass" width="32%">
+<img src="docs/themes/frutiger-aero.webp" alt="Frutiger Aero" width="32%">
+<img src="docs/themes/synthwave.webp" alt="Synthwave" width="32%">
+</p>
+
 - Segue sozinho a fonte que começou a tocar por último, ou só a que você fixar.
 - Letra fora de sincronia? Um clique troca a fonte; a escolha fica salva por música.
 - Tradução opcional embaixo de cada verso (vem desligada).
@@ -14,10 +20,38 @@ Chrome... Feito em Rust.
 - Karaokê palavra por palavra, quando a letra tem esses tempos.
 - Cor de destaque tirada da capa, sempre com contraste verificado.
 - Atraso da letra ajustável e salvo por música (nos ajustes ou com `+` e `-` no terminal), útil em clipes.
-- Onze temas: padrão, *liquid glass* (o fundo se curva na borda da janela),
-  *Frutiger Aero*, *Retrô 98*, player clássico, vinil (o disco sai de dentro da capa),
-  terminal CRT, fita cassete (clara e escura), synthwave e 8-bit. O synthwave e o
-  player clássico se mexem na batida do que está tocando.
+- Arraste a linha do tempo para achar um verso: o tempo e a letra acompanham o mouse.
+- [Onze temas](#temas), dois deles se mexem na batida do que está tocando.
+- Qualquer tamanho: baixa, a janela mostra só a música e os controles; mais alta,
+  aparecem mais versos.
+
+## Temas
+
+Escolha em *Ajustes → Aparência → Tema*. Vários tiram as cores da capa, e o vinil, os
+rolos da fita e a cidade do synthwave se mexem enquanto a música toca.
+
+<table>
+<tr>
+<td align="center" width="33%"><img src="docs/themes/default.webp" alt="Padrão"><br>Padrão</td>
+<td align="center" width="33%"><img src="docs/themes/liquid-glass.webp" alt="Liquid glass"><br>Liquid glass</td>
+<td align="center" width="33%"><img src="docs/themes/frutiger-aero.webp" alt="Frutiger Aero"><br>Frutiger Aero</td>
+</tr>
+<tr>
+<td align="center" width="33%"><img src="docs/themes/retro-98.webp" alt="Retrô 98"><br>Retrô 98</td>
+<td align="center" width="33%"><img src="docs/themes/classic-player.webp" alt="Player clássico"><br>Player clássico</td>
+<td align="center" width="33%"><img src="docs/themes/vinyl.webp" alt="Vinil"><br>Vinil</td>
+</tr>
+<tr>
+<td align="center" width="33%"><img src="docs/themes/crt-terminal.webp" alt="Terminal CRT"><br>Terminal CRT</td>
+<td align="center" width="33%"><img src="docs/themes/cassette.webp" alt="Fita cassete"><br>Fita cassete</td>
+<td align="center" width="33%"><img src="docs/themes/cassette-dark.webp" alt="Fita cassete escura"><br>Fita cassete escura</td>
+</tr>
+<tr>
+<td align="center" width="33%"><img src="docs/themes/synthwave.webp" alt="Synthwave"><br>Synthwave</td>
+<td align="center" width="33%"><img src="docs/themes/8-bit.webp" alt="8-bit"><br>8-bit</td>
+<td align="center" width="33%"><img src="docs/themes/smallest.webp" alt="No menor tamanho"><br>No menor tamanho</td>
+</tr>
+</table>
 
 ## Instalar
 
@@ -164,8 +198,11 @@ Contas e endereços próprios ficam em `~/.config/lyricsmpris/config.toml`
 O motor de letras é o [LyricsMPRIS-Rust](https://github.com/BEST8OY/LyricsMPRIS-Rust),
 de BEST8OY (MIT), incluído em `crates/lyricsmpris`.
 
-Letras em `assets/fonts` (SIL Open Font License 1.1): Press Start 2P, de CodeMan38,
+Fontes em `assets/fonts` (SIL Open Font License 1.1): Press Start 2P, de CodeMan38,
 VT323, de Peter Hull, e Patrick Hand, de Patrick Wagesreiter.
+
+As músicas, capas e letras das imagens são de seus donos e estão ali só para mostrar
+o programa.
 
 Licença MIT; o efeito em `kwin/` é GPL-2.0-or-later. Projeto independente, sem
 vínculo com os players ou serviços de letras.

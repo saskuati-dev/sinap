@@ -6,6 +6,12 @@ Firefox, Chrome... Written in Rust.
 
 [Português](README.pt-BR.md)
 
+<p align="center">
+<img src="docs/themes/liquid-glass.webp" alt="Liquid glass" width="32%">
+<img src="docs/themes/frutiger-aero.webp" alt="Frutiger Aero" width="32%">
+<img src="docs/themes/synthwave.webp" alt="Synthwave" width="32%">
+</p>
+
 - Follows whatever started playing last, or only the source you pin.
 - Lyrics out of sync? One click switches the lyrics source, and the choice is
   remembered per song.
@@ -15,10 +21,38 @@ Firefox, Chrome... Written in Rust.
 - Word-by-word karaoke, when the lyrics carry those timings.
 - Accent color taken from the cover, always checked for contrast.
 - Adjustable lyrics delay, saved per song (in the settings, or `+` and `-` in the terminal). Handy for music videos.
-- Eleven themes: default, *liquid glass* (the background bends at the window's edge),
-  *Frutiger Aero*, *Retro 98*, classic player, vinyl (the record slides out of the cover),
-  CRT terminal, cassette tape (light and dark), synthwave and 8-bit. Synthwave and the
-  classic player move to the beat of whatever is playing.
+- Drag the progress bar to find a line: time and lyrics follow the mouse.
+- [Eleven themes](#themes), two of which move to the beat of whatever is playing.
+- Any size: made low, the window keeps only the song and the controls; made taller,
+  more lines appear.
+
+## Themes
+
+Pick one in *Settings → Appearance → Theme*. Several take their colors from the
+cover, and the vinyl, the tape reels and the synthwave skyline move while the song plays.
+
+<table>
+<tr>
+<td align="center" width="33%"><img src="docs/themes/default.webp" alt="Default"><br>Default</td>
+<td align="center" width="33%"><img src="docs/themes/liquid-glass.webp" alt="Liquid glass"><br>Liquid glass</td>
+<td align="center" width="33%"><img src="docs/themes/frutiger-aero.webp" alt="Frutiger Aero"><br>Frutiger Aero</td>
+</tr>
+<tr>
+<td align="center" width="33%"><img src="docs/themes/retro-98.webp" alt="Retro 98"><br>Retro 98</td>
+<td align="center" width="33%"><img src="docs/themes/classic-player.webp" alt="Classic player"><br>Classic player</td>
+<td align="center" width="33%"><img src="docs/themes/vinyl.webp" alt="Vinyl"><br>Vinyl</td>
+</tr>
+<tr>
+<td align="center" width="33%"><img src="docs/themes/crt-terminal.webp" alt="CRT terminal"><br>CRT terminal</td>
+<td align="center" width="33%"><img src="docs/themes/cassette.webp" alt="Cassette tape"><br>Cassette tape</td>
+<td align="center" width="33%"><img src="docs/themes/cassette-dark.webp" alt="Dark cassette tape"><br>Dark cassette tape</td>
+</tr>
+<tr>
+<td align="center" width="33%"><img src="docs/themes/synthwave.webp" alt="Synthwave"><br>Synthwave</td>
+<td align="center" width="33%"><img src="docs/themes/8-bit.webp" alt="8-bit"><br>8-bit</td>
+<td align="center" width="33%"><img src="docs/themes/smallest.webp" alt="Shrunk to the smallest size"><br>Shrunk to the smallest size</td>
+</tr>
+</table>
 
 ## Install
 
@@ -39,10 +73,9 @@ The `.exe` is not signed, so Windows may warn that it does not know the author:
 ### Updates
 
 The `.exe`, the AppImage and the standalone binary update themselves: on start
-and once a day, verso asks GitHub for a newer version, downloads it, verifies it
-replaces the file and reopens itself in the new version. When
-installed from a `.deb`, `.rpm` or Arch package, it only tells you. You can
-change this in the settings (*Update verso*: automatic, notify only or
+and once a day, verso asks GitHub for a newer version, downloads it, verifies it,
+replaces the file and reopens itself in the new version. When installed from a
+`.deb`, `.rpm` or Arch package, it only tells you. You can change this in the settings (*Update verso*: automatic, notify only or
 never). To check right away, use *Check for updates* in the settings or run
 `verso --atualizar`.
 
@@ -168,6 +201,9 @@ by BEST8OY (MIT), included in `crates/lyricsmpris`.
 
 Fonts in `assets/fonts` (SIL Open Font License 1.1): Press Start 2P by CodeMan38,
 VT323 by Peter Hull and Patrick Hand by Patrick Wagesreiter.
+
+The songs, covers and lyrics in the pictures belong to their owners and are only
+there to show the program.
 
 MIT license; the effect in `kwin/` is GPL-2.0-or-later. Independent project, not
 affiliated with any player or lyrics service.
