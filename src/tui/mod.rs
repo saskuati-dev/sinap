@@ -25,6 +25,8 @@ struct Ui {
     scrolled_at: Instant,
     hover_since: Option<Instant>,
     kitty: bool,
+    /// Linha do tempo sendo arrastada.
+    bar: Option<ratatui::layout::Rect>,
     shown: Option<(u64, ratatui::layout::Rect, (u32, u32))>,
 }
 
@@ -132,8 +134,8 @@ impl Ui {
                         Some((_, Hit::Toggle)) => app.command("PlayPause"),
                         Some((_, Hit::Next)) => app.command("Next"),
                         Some((r, Hit::Progress)) => {
-                            let part = (f64::from(m.column - r.x) + 0.5) / f64::from(r.width);
-                            app.seek_to(part * app.length().unwrap_or(0.0));
+                            self.bar = Some(r);
+                            app.scrub_start(along(r, m.column));
                         }
                         Some((_, Hit::Line(i))) => {
                             app.seek_to_line(i);
@@ -146,6 +148,17 @@ impl Ui {
                         Some((_, Hit::Topic(dir))) => app.turn_topic(dir),
                         None => {}
                     },
+                    MouseEventKind::Drag(MouseButton::Left) => {
+                        if let Some(r) = self.bar {
+                            app.scrub_move(along(r, m.column));
+                        }
+                    }
+                    MouseEventKind::Up(MouseButton::Left) => {
+                        if let Some(r) = self.bar.take() {
+                            app.scrub_move(along(r, m.column));
+                            app.scrub_end();
+                        }
+                    }
                     MouseEventKind::Down(MouseButton::Right) => match self.layout.hit(m.column, m.row) {
                         Some((_, Hit::Source)) => app.toggle_menu(Kind::Sources),
                         Some((_, Hit::Row(i))) => app.menu_act(i, -1),
@@ -176,6 +189,7 @@ pub async fn run(pinned: Option<String>) -> Result<(), Box<dyn std::error::Error
         scrolled_at: Instant::now(),
         hover_since: None,
         kitty: art::supports_kitty(),
+        bar: None,
         shown: None,
     };
     let mut input = EventStream::new();
@@ -213,4 +227,9 @@ pub async fn run(pinned: Option<String>) -> Result<(), Box<dyn std::error::Error
     let _ = crossterm::execute!(out, DisableMouseCapture);
     ratatui::restore();
     result
+}
+
+/// Em que parte da linha do tempo a coluna está, de 0 a 1.
+fn along(bar: ratatui::layout::Rect, column: u16) -> f64 {
+    ((f64::from(column) - f64::from(bar.x) + 0.5) / f64::from(bar.width.max(1))).clamp(0.0, 1.0)
 }

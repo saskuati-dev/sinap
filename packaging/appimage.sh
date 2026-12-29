@@ -10,6 +10,7 @@ app=$dir/verso.AppDir
 install -Dm755 "$bin" "$app/usr/bin/verso"
 install -Dm644 "$here/../LICENSE" "$app/usr/share/doc/verso/LICENSE"
 install -Dm644 "$here/../crates/lyricsmpris/LICENSE" "$app/usr/share/doc/verso/LICENSE.lyricsmpris"
+install -Dm644 "$here"/../assets/fonts/*.txt -t "$app/usr/share/doc/verso"
 cp "$here/verso.desktop" "$here/verso.svg" "$app/"
 ln -s verso.svg "$app/.DirIcon"
 ln -s usr/bin/verso "$app/AppRun"

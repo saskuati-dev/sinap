@@ -1,11 +1,14 @@
 //! Janela flutuante: fica sobre as outras e não rouba o teclado.
 
+mod aero;
 #[cfg(windows)]
 mod backdrop;
 mod draw;
+mod ink;
 #[cfg(any(windows, test))]
 mod lens;
 mod panel;
+mod sound;
 #[cfg(unix)]
 mod tray;
 #[cfg(unix)]

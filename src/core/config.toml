@@ -10,9 +10,12 @@ altura = 220
 sempre_visivel = true   # ficar sobre as outras janelas
 esconder_parado = false # sumir quando nada toca há 10 segundos
 esconder_tela_cheia = false # dar lugar a outro programa em tela cheia
-liquid_glass = false    # aparência de vidro; ligado, ignora opacidade,
-                        # fundo fosco e cantos
-                        # (no Windows, a janela deixa de aparecer em prints e gravações)
+tema = "padrao"         # "padrao", "liquid-glass", "frutiger-aero", "retro", "classico",
+                        # "vinil", "crt", "fita", "fita-escura", "synthwave" ou "oito-bits"; fora do
+                        # padrão, opacidade, fundo fosco e cantos são do tema
+                        # (no Windows, com o liquid glass a janela não aparece em prints
+                        # e gravações)
+ritmo = true            # "synthwave" e "classico" se mexem com o som que está tocando
 opacidade = 0.65        # 0 = transparente, 1 = sólido
 opacidade_mouse = 0.8   # com o mouse em cima
 desfoque = true         # fundo fosco, onde o sistema oferece
@@ -21,7 +24,8 @@ cantos = 0              # raio dos cantos, em pixels
 
 [texto]
 fonte = ""              # ex.: "Noto Sans"; vazio = a do sistema
-tamanho = 13.0
+tamanho = 13.0          # de 10.5 para cima
+tamanho_8bit = 9.0      # o do tema "oito-bits", que tem a letra bem mais larga
 alinhamento = "centro"  # "centro" ou "esquerda"
 destaque = "capa"       # "capa" ou uma cor, ex.: "#9cc5a1"
 

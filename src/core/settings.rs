@@ -27,26 +27,92 @@ pub struct Janela {
     pub opacidade: f64,
     pub opacidade_mouse: f64,
     pub desfoque: bool,
-    pub liquid_glass: bool,
+    /// Vazio só até a leitura terminar: aí vale o que o arquivo antigo dizia.
+    #[serde(default)]
+    pub tema: Option<Tema>,
+    /// Como se escolhia o tema até a versão 0.6.
+    #[serde(default)]
+    liquid_glass: bool,
+    /// Os temas que podem se mexem com o som que está tocando.
+    pub ritmo: bool,
     pub fundo: String,
     pub cantos: u32,
 }
 
+/// Um visual pronto para a janela.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Tema {
+    #[default]
+    Padrao,
+    LiquidGlass,
+    FrutigerAero,
+    Retro,
+    Classico,
+    Vinil,
+    Crt,
+    Fita,
+    FitaEscura,
+    Synthwave,
+    OitoBits,
+}
+
+/// Valor no arquivo e nome na tela.
+pub const TEMAS: [(Tema, &str, &str); 11] = [
+    (Tema::Padrao, "padrao", "padrão"),
+    (Tema::LiquidGlass, "liquid-glass", "Liquid glass"),
+    (Tema::FrutigerAero, "frutiger-aero", "Frutiger Aero"),
+    (Tema::Retro, "retro", "Retrô 98"),
+    (Tema::Classico, "classico", "Player clássico"),
+    (Tema::Vinil, "vinil", "Vinil"),
+    (Tema::Crt, "crt", "Terminal CRT"),
+    (Tema::Fita, "fita", "Fita cassete"),
+    (Tema::FitaEscura, "fita-escura", "Fita cassete escura"),
+    (Tema::Synthwave, "synthwave", "Synthwave"),
+    (Tema::OitoBits, "oito-bits", "8-bit"),
+];
+
+impl Tema {
+    /// Menor letra que ainda se lê bem; a do 8-bit é bem mais larga que as outras.
+    pub fn menor_letra(self) -> f64 {
+        if self == Tema::OitoBits { 9.0 } else { 10.5 }
+    }
+
+    /// Tem partes que se mexem com o som.
+    pub fn ouve(self) -> bool {
+        matches!(self, Self::Synthwave | Self::Classico)
+    }
+}
+
 impl Janela {
-    /// Raio dos cantos em uso; o liquid glass tem os seus.
+    pub fn tema(&self) -> Tema {
+        self.tema.unwrap_or_default()
+    }
+
+    /// Raio dos cantos em uso; os temas têm os seus.
     pub fn raio(&self) -> u32 {
-        if self.liquid_glass { 22 } else { self.cantos }
+        match self.tema() {
+            Tema::Padrao => self.cantos,
+            Tema::LiquidGlass => 22,
+            Tema::FrutigerAero => 14,
+            Tema::Retro | Tema::Classico | Tema::OitoBits => 0,
+            Tema::Crt => 18,
+            Tema::Vinil | Tema::Fita | Tema::FitaEscura | Tema::Synthwave => 12,
+        }
     }
 
     #[cfg(unix)]
     pub fn fosco(&self) -> bool {
-        self.liquid_glass || self.desfoque
+        match self.tema() {
+            Tema::Padrao => self.desfoque,
+            tema => tema == Tema::LiquidGlass,
+        }
     }
 
     /// Quanto o fundo escurece; `hover` vai de 0 a 1. Sem desfoque atrás, o vidro
     /// precisa de mais tinta para a letra não se misturar com o que há embaixo.
     pub fn tinta(&self, hover: f32, blur: bool) -> f32 {
-        let (a, b) = match (self.liquid_glass, blur) {
+        let (a, b) = match (self.tema() == Tema::LiquidGlass, blur) {
             (true, true) => (0.24, 0.38),
             (true, false) => (0.55, 0.70),
             _ => (self.opacidade as f32, self.opacidade_mouse as f32),
@@ -60,6 +126,8 @@ impl Janela {
 pub struct Texto {
     pub fonte: String,
     pub tamanho: f64,
+    /// O do tema 8-bit, em que a letra é bem mais larga.
+    pub tamanho_8bit: f64,
     pub alinhamento: Alinhamento,
     pub destaque: String,
 }
@@ -139,7 +207,9 @@ impl Default for Janela {
             opacidade: 0.65,
             opacidade_mouse: 0.80,
             desfoque: true,
+            tema: Some(Tema::Padrao),
             liquid_glass: false,
+            ritmo: true,
             fundo: "preto".into(),
             cantos: 0,
         }
@@ -148,7 +218,13 @@ impl Default for Janela {
 
 impl Default for Texto {
     fn default() -> Self {
-        Self { fonte: String::new(), tamanho: 13.0, alinhamento: Alinhamento::Centro, destaque: "capa".into() }
+        Self {
+            fonte: String::new(),
+            tamanho: 13.0,
+            tamanho_8bit: 9.0,
+            alinhamento: Alinhamento::Centro,
+            destaque: "capa".into(),
+        }
     }
 }
 
@@ -179,7 +255,8 @@ pub enum Item {
     OpacidadeMouse,
     #[cfg_attr(windows, allow(dead_code))]
     Desfoque,
-    LiquidGlass,
+    Tema,
+    Ritmo,
     Cantos,
     Fundo,
     Tamanho,
@@ -274,7 +351,8 @@ impl Item {
     pub fn all() -> Vec<Self> {
         use Item::*;
         vec![
-            LiquidGlass,
+            Tema,
+            Ritmo,
             Opacidade,
             OpacidadeMouse,
             #[cfg(unix)]
@@ -306,19 +384,35 @@ impl Item {
     pub fn topic(self) -> Topic {
         use Item::*;
         match self {
-            LiquidGlass | Opacidade | OpacidadeMouse | Desfoque | Cantos | Fundo | Destaque | Tamanho | Alinhamento => {
-                Topic::Aparencia
-            }
+            Tema | Ritmo | Opacidade | OpacidadeMouse | Desfoque | Cantos | Fundo | Destaque | Tamanho
+            | Alinhamento => Topic::Aparencia,
             TelaCheia | SempreVisivel | EsconderParado | EsconderTelaCheia => Topic::Janela,
             Karaoke | Traducao | SemTempo | AtrasoMusica | Atraso | Fontes | Provider(_) => Topic::Letra,
             Idioma | AbrirComSistema | Bandeja | Atualizar | Procurar | Sair => Topic::Programa,
         }
     }
 
-    /// Os que fazem efeito agora: o liquid glass assume a aparência do fundo.
+    /// Os que fazem efeito agora: cada tema decide parte da aparência.
     pub fn shown(now: &Settings) -> Vec<Self> {
-        let taken = |i: &Self| matches!(i, Self::Opacidade | Self::OpacidadeMouse | Self::Desfoque | Self::Cantos);
-        Self::all().into_iter().filter(|i| !(now.janela.liquid_glass && taken(i))).collect()
+        let tema = now.janela.tema();
+        let taken = |i: &Self| match i {
+            Self::Opacidade | Self::OpacidadeMouse | Self::Desfoque | Self::Cantos => tema != Tema::Padrao,
+            Self::Fundo => !matches!(tema, Tema::Padrao | Tema::LiquidGlass),
+            Self::Ritmo => !tema.ouve(),
+            // No terminal, é a cor do fósforo.
+            Self::Destaque => !matches!(
+                tema,
+                Tema::Padrao
+                    | Tema::LiquidGlass
+                    | Tema::FrutigerAero
+                    | Tema::Crt
+                    | Tema::Vinil
+                    | Tema::Fita
+                    | Tema::FitaEscura
+            ),
+            _ => false,
+        };
+        Self::all().into_iter().filter(|i| !taken(i)).collect()
     }
 
     pub fn providers() -> Vec<Self> {
@@ -336,7 +430,8 @@ impl Item {
             Self::Opacidade => t("Opacidade").into(),
             Self::OpacidadeMouse => t("Opacidade com o mouse").into(),
             Self::Desfoque => t("Fundo fosco").into(),
-            Self::LiquidGlass => t("Liquid glass").into(),
+            Self::Tema => t("Tema").into(),
+            Self::Ritmo => t("Animar com a música").into(),
             Self::Fundo => t("Cor de fundo").into(),
             Self::Cantos => t("Cantos arredondados").into(),
             Self::Tamanho => t("Tamanho do texto").into(),
@@ -357,20 +452,39 @@ impl Item {
     }
 }
 
+impl Texto {
+    /// Tamanho em uso num tema, com o nome dele no arquivo.
+    pub fn tamanho_de(&mut self, tema: Tema) -> (&'static str, &mut f64) {
+        match tema {
+            Tema::OitoBits => ("tamanho_8bit", &mut self.tamanho_8bit),
+            _ => ("tamanho", &mut self.tamanho),
+        }
+    }
+}
+
 impl Settings {
+    /// Tamanho da letra no tema em uso.
+    pub fn tamanho(&self) -> f64 {
+        if self.janela.tema() == Tema::OitoBits { self.texto.tamanho_8bit } else { self.texto.tamanho }
+    }
+
     pub fn value(&self, i: Item) -> String {
         match i {
             Item::Traducao => onoff(self.letra.traducao),
             Item::SempreVisivel => onoff(self.janela.sempre_visivel),
+            Item::Ritmo => onoff(self.janela.ritmo),
             Item::EsconderParado => onoff(self.janela.esconder_parado),
             Item::EsconderTelaCheia => onoff(self.janela.esconder_tela_cheia),
             Item::Bandeja => onoff(self.programa.bandeja),
             Item::Opacidade => format!("{:.0}%", self.janela.opacidade * 100.0),
             Item::OpacidadeMouse => format!("{:.0}%", self.janela.opacidade_mouse * 100.0),
             Item::Desfoque => onoff(self.janela.desfoque),
-            Item::LiquidGlass => onoff(self.janela.liquid_glass),
+            Item::Tema => {
+                let now = self.janela.tema();
+                TEMAS.iter().find(|(v, ..)| *v == now).map_or("", |(.., name)| t(name)).into()
+            }
             Item::Cantos => format!("{} px", self.janela.cantos),
-            Item::Tamanho => format!("{}", self.texto.tamanho),
+            Item::Tamanho => format!("{}", self.tamanho()),
             Item::Alinhamento => match self.texto.alinhamento {
                 Alinhamento::Centro => t("centro").into(),
                 Alinhamento::Esquerda => t("esquerda").into(),
@@ -409,6 +523,7 @@ impl Settings {
         }
         Some(match i {
             Item::SempreVisivel => ("janela", "sempre_visivel", flip(&mut j.sempre_visivel)),
+            Item::Ritmo => ("janela", "ritmo", flip(&mut j.ritmo)),
             Item::EsconderParado => ("janela", "esconder_parado", flip(&mut j.esconder_parado)),
             Item::EsconderTelaCheia => ("janela", "esconder_tela_cheia", flip(&mut j.esconder_tela_cheia)),
             Item::Bandeja => ("programa", "bandeja", flip(&mut self.programa.bandeja)),
@@ -421,7 +536,12 @@ impl Settings {
                 ("janela", "opacidade_mouse", j.opacidade_mouse.into())
             }
             Item::Desfoque => ("janela", "desfoque", flip(&mut j.desfoque)),
-            Item::LiquidGlass => ("janela", "liquid_glass", flip(&mut j.liquid_glass)),
+            Item::Tema => {
+                let at = TEMAS.iter().position(|(v, ..)| *v == j.tema()).unwrap_or(0) as i32;
+                let (tema, value, _) = TEMAS[(at + dir).rem_euclid(TEMAS.len() as i32) as usize];
+                j.tema = Some(tema);
+                ("janela", "tema", value.into())
+            }
             Item::Cantos => {
                 j.cantos = step(j.cantos.into(), 4.0 * d, 0.0, 32.0) as u32;
                 ("janela", "cantos", i64::from(j.cantos).into())
@@ -431,8 +551,9 @@ impl Settings {
                 ("janela", "fundo", j.fundo.as_str().into())
             }
             Item::Tamanho => {
-                t.tamanho = step(t.tamanho, d, 8.0, 40.0);
-                ("texto", "tamanho", t.tamanho.into())
+                let (key, size) = t.tamanho_de(j.tema());
+                *size = step(*size, d, j.tema().menor_letra(), 40.0);
+                ("texto", key, (*size).into())
             }
             Item::Alinhamento => {
                 t.alinhamento =
@@ -500,12 +621,15 @@ impl Settings {
     /// Corrige valores fora do razoável vindos do arquivo.
     fn sane(mut self) -> Self {
         let j = &mut self.janela;
+        j.tema.get_or_insert(if j.liquid_glass { Tema::LiquidGlass } else { Tema::Padrao });
+        j.liquid_glass = false;
         j.opacidade = j.opacidade.clamp(0.0, 1.0);
         j.opacidade_mouse = j.opacidade_mouse.clamp(0.0, 1.0);
         j.largura = j.largura.clamp(160, 8000);
         j.altura = j.altura.clamp(40, 8000);
         j.cantos = j.cantos.min(64);
-        self.texto.tamanho = self.texto.tamanho.clamp(6.0, 80.0);
+        self.texto.tamanho = self.texto.tamanho.clamp(Tema::Padrao.menor_letra(), 80.0);
+        self.texto.tamanho_8bit = self.texto.tamanho_8bit.clamp(Tema::OitoBits.menor_letra(), 80.0);
         self
     }
 }
@@ -575,13 +699,15 @@ impl Store {
 
     pub fn save_window(&mut self) -> Result<(), String> {
         let j = self.now.janela.clone();
+        let (key, size) = self.now.texto.tamanho_de(j.tema());
+        let size = (key, *size);
         self.save(&[
             ("janela", "tela", j.tela.into()),
             ("janela", "x", i64::from(j.x).into()),
             ("janela", "y", i64::from(j.y).into()),
             ("janela", "largura", i64::from(j.largura).into()),
             ("janela", "altura", i64::from(j.altura).into()),
-            ("texto", "tamanho", self.now.texto.tamanho.into()),
+            ("texto", size.0, size.1.into()),
         ])
     }
 
@@ -643,6 +769,18 @@ mod tests {
         assert!(s.reload().is_err());
         assert_eq!(s.now.janela.opacidade, 0.7);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn old_files_keep_their_look() {
+        let read = |text: &str| toml::from_str::<Settings>(text).unwrap().sane().janela.tema();
+        assert_eq!(read("[janela]\nliquid_glass = true"), Tema::LiquidGlass);
+        assert_eq!(read("[janela]\nliquid_glass = false"), Tema::Padrao);
+        assert_eq!(read("[janela]\nliquid_glass = true\ntema = \"retro\""), Tema::Retro);
+        assert_eq!(read(""), Tema::Padrao);
+        for (tema, name, _) in TEMAS {
+            assert_eq!(read(&format!("[janela]\ntema = \"{name}\"")), tema);
+        }
     }
 
     #[test]

@@ -8,6 +8,7 @@ use super::backdrop::Backdrop;
 use super::panel::{Button, Cursor, Panel, Screen};
 use crate::core::app::{App, Order};
 use crate::core::lang::t;
+use crate::core::settings::Tema;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering::Relaxed};
 use std::time::{Duration, Instant};
@@ -307,7 +308,7 @@ impl Window {
     /// Liga, move ou desliga a captura conforme os ajustes, e entrega a imagem ao desenho.
     fn look_behind(&mut self, p: &mut Panel, pos: POINT, (w, h): (i32, i32)) {
         let place = [pos.x, pos.y, w, h];
-        if !p.app.settings.now.janela.liquid_glass || p.full() {
+        if p.app.settings.now.janela.tema() != Tema::LiquidGlass || p.full() {
             self.behind = Behind::Off;
         } else if matches!(self.behind, Behind::Off) {
             let changed = || {

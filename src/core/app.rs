@@ -6,7 +6,7 @@ use super::engine::Engine;
 use super::lang::{self, t, tf};
 use super::menu::Menu;
 use super::players::{self, Player, Selector};
-use super::settings::{Atualizar, Item, Settings, Store, Topic};
+use super::settings::{Atualizar, Item, Settings, Store, Tema, Topic};
 use super::songs::{Song, Songs};
 use super::{translate, update};
 use image::RgbImage;
@@ -109,6 +109,8 @@ pub struct App {
     cover_url: String,
     track_since: Instant,
     seek: Option<(f64, Instant)>,
+    /// Ponto sob o mouse enquanto a linha do tempo é arrastada.
+    scrub: Option<f64>,
     message: Option<(String, Instant)>,
     tx: mpsc::Sender<Event>,
 }
@@ -160,6 +162,7 @@ impl App {
             cover_url: String::new(),
             track_since: Instant::now(),
             seek: None,
+            scrub: None,
             message: None,
             tx,
         };
@@ -301,6 +304,7 @@ impl App {
         if changed {
             self.track_since = Instant::now();
             self.seek = None;
+            self.scrub = None;
             self.song = new.as_ref().map(|p| self.songs.get(&p.artist, &p.title)).unwrap_or_default();
             self.source_done = false;
         }
@@ -397,6 +401,9 @@ impl App {
 
     /// Posição da música em segundos. Logo após um pulo, já mostra o destino.
     pub fn position(&self) -> f64 {
+        if let Some(to) = self.scrub {
+            return to;
+        }
         let pos = match self.seek {
             Some((to, at)) if self.playing() => to + at.elapsed().as_secs_f64(),
             Some((to, _)) => to,
@@ -451,6 +458,37 @@ impl App {
             }
             let _ = tx.send(Event::Players(players::list().await)).await;
         });
+    }
+
+    /// Começa a arrastar a linha do tempo: tudo mostra o ponto `part` (0 a 1), mas a
+    /// música só pula ao soltar.
+    pub fn scrub_start(&mut self, part: f64) {
+        match &self.player {
+            Some(p) if p.can_seek => self.scrub = self.length().map(|len| len * part.clamp(0.0, 1.0)),
+            Some(p) => {
+                let text = tf("{} não permite pular", &[&p.identity]);
+                self.say(text);
+            }
+            None => {}
+        }
+    }
+
+    /// Segue o mouse. Se a música trocou no meio, o arraste já não vale.
+    pub fn scrub_move(&mut self, part: f64) {
+        if self.scrub.is_some() {
+            self.scrub_start(part);
+        }
+    }
+
+    pub fn scrub_cancel(&mut self) {
+        self.scrub = None;
+    }
+
+    /// Soltou: pula para onde estava.
+    pub fn scrub_end(&mut self) {
+        if let Some(to) = self.scrub.take() {
+            self.seek_to(to);
+        }
     }
 
     pub fn seek_to(&mut self, to: f64) {
@@ -620,7 +658,14 @@ impl App {
         };
         // A cor do fundo clareia o que fica atrás da letra.
         let bg = std::array::from_fn(|i| self.background[i].saturating_add((f64::from(self.back[i]) * 0.65) as u8));
-        self.accent = color::parse(&set.texto.destaque).unwrap_or_else(|| find(bg));
+        // Nestes temas a cor da capa poderia sumir. No terminal não há esse fundo.
+        let own = match set.janela.tema() {
+            _ if self.full.is_none() => None,
+            Tema::FrutigerAero => Some(color::LIME),
+            Tema::Crt => Some(color::PHOSPHOR),
+            _ => None,
+        };
+        self.accent = color::parse(&set.texto.destaque).unwrap_or_else(|| own.unwrap_or_else(|| find(bg)));
     }
 
     pub fn cycle_source(&mut self) {

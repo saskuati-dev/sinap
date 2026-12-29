@@ -1,6 +1,6 @@
 # Arch Linux. Uso: makepkg -si
 pkgname=verso
-pkgver=0.6.0
+pkgver=0.7.0
 pkgrel=1
 pkgdesc="Letra, capa e controles para qualquer player, numa janela flutuante ou no terminal"
 arch=(x86_64)
@@ -8,6 +8,7 @@ url="https://github.com/saskuati-dev/verso"
 license=(MIT)
 options=(!lto) # o LTO do makepkg quebra as bibliotecas em C (zstd, sqlite)
 depends=(gcc-libs)
+optdepends=('pipewire: temas que se mexem com a música')
 makedepends=(rustup)
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=(SKIP)
@@ -26,4 +27,5 @@ package() {
   install -Dm644 packaging/verso-qobuz.service -t "$pkgdir/usr/lib/systemd/user"
   install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname"
   install -Dm644 crates/lyricsmpris/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE.lyricsmpris"
+  install -Dm644 assets/fonts/*.txt -t "$pkgdir/usr/share/licenses/$pkgname"
 }

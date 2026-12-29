@@ -15,7 +15,10 @@ Firefox, Chrome... Written in Rust.
 - Word-by-word karaoke, when the lyrics carry those timings.
 - Accent color taken from the cover, always checked for contrast.
 - Adjustable lyrics delay, saved per song (in the settings, or `+` and `-` in the terminal). Handy for music videos.
-- Optional *liquid glass* look, with the background bending at the window's edge.
+- Eleven themes: default, *liquid glass* (the background bends at the window's edge),
+  *Frutiger Aero*, *Retro 98*, classic player, vinyl (the record slides out of the cover),
+  CRT terminal, cassette tape (light and dark), synthwave and 8-bit. Synthwave and the
+  classic player move to the beat of whatever is playing.
 
 ## Install
 
@@ -63,11 +66,12 @@ niri, COSMIC...) and through X11 on GNOME and X11 desktops.
 | Mouse | Action |
 |---|---|
 | drag | move, including to another monitor |
-| edges and corners | resize; the text only changes when width and height change together |
+| edges and corners | resize; the text follows from the corners, or when it no longer fits |
 | drag with the right button | resize from the nearest corner |
 | middle button | send to the other monitor |
 | ⇄ | next lyrics source (right button: list) |
-| click a line or the bar at the top | jump to that point |
+| click a line | jump to it |
+| click or drag the progress bar | jump to that point |
 | wheel | scroll the lyrics |
 | right button | settings |
 
@@ -76,7 +80,7 @@ niri, COSMIC...) and through X11 on GNOME and X11 desktops.
 | Key / mouse | Action |
 |---|---|
 | click a line | jump to it |
-| click the bar at the top | jump to that point |
+| click or drag the bar at the top | jump to that point |
 | space, `n`, `p` | pause, next, previous |
 | ← → | 5 s back / forward |
 | wheel, ↑ ↓ | scroll the lyrics (returns on its own after 4 s) |
@@ -95,7 +99,7 @@ in other terminals.
 Almost everything is in the settings (button or `c` key), split into four topics
 (switch with the arrows, or `Tab` in the terminal), and in the commented
 file `~/.config/verso/config.toml`, applied as soon as you save it: monitor,
-position, liquid glass, opacity, blur, corners, background color, text, color, default delay, order
+position, theme, opacity, blur, corners, background color, text, color, default delay, order
 of the lyrics sources and players to ignore.
 
 ### Language
@@ -103,9 +107,17 @@ of the lyrics sources and players to ignore.
 verso follows the system language and is available in Portuguese, English, Spanish,
 French, German, Italian, Japanese, Korean, Chinese and Russian. Change it in *Language*, in the settings.
 
+### Move to the music
+
+With the *Synthwave* and *Classic player* themes, verso listens to the computer's sound
+output while a song plays, to follow the beat. It does not use the microphone, and nothing
+is recorded or sent. On Linux this needs PipeWire (`pw-record`) and does not change the
+sample rate your player uses. On Windows, players in exclusive mode can't be heard; the
+animation then runs on its own. *Move to the music* in the settings turns it off.
+
 ### Liquid glass
 
-*Liquid glass* in the settings gives the window a glass look and takes over
+The *Liquid glass* theme in the settings gives the window a glass look and takes over
 opacity, blur and corners. Every system gets the edge that catches the light.
 
 On Windows (10 2004 or newer) the background is also blurred and bends at the
@@ -153,6 +165,9 @@ servers go in `~/.config/lyricsmpris/config.toml` (see
 
 The lyrics engine is [LyricsMPRIS-Rust](https://github.com/BEST8OY/LyricsMPRIS-Rust)
 by BEST8OY (MIT), included in `crates/lyricsmpris`.
+
+Fonts in `assets/fonts` (SIL Open Font License 1.1): Press Start 2P by CodeMan38,
+VT323 by Peter Hull and Patrick Hand by Patrick Wagesreiter.
 
 MIT license; the effect in `kwin/` is GPL-2.0-or-later. Independent project, not
 affiliated with any player or lyrics service.

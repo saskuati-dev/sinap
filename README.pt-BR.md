@@ -14,7 +14,10 @@ Chrome... Feito em Rust.
 - Karaokê palavra por palavra, quando a letra tem esses tempos.
 - Cor de destaque tirada da capa, sempre com contraste verificado.
 - Atraso da letra ajustável e salvo por música (nos ajustes ou com `+` e `-` no terminal), útil em clipes.
-- *Liquid glass* opcional, com o fundo se curvando na borda da janela.
+- Onze temas: padrão, *liquid glass* (o fundo se curva na borda da janela),
+  *Frutiger Aero*, *Retrô 98*, player clássico, vinil (o disco sai de dentro da capa),
+  terminal CRT, fita cassete (clara e escura), synthwave e 8-bit. O synthwave e o
+  player clássico se mexem na batida do que está tocando.
 
 ## Instalar
 
@@ -61,11 +64,12 @@ niri, COSMIC...) e pelo X11 no GNOME e nos ambientes X11.
 | Mouse | Ação |
 |---|---|
 | arrastar | move, inclusive para outro monitor |
-| bordas e cantos | redimensiona; o texto só muda se largura e altura mudarem juntas |
+| bordas e cantos | redimensiona; o texto acompanha pelos cantos, ou quando já não cabe |
 | arrastar com o botão direito | redimensiona pelo canto mais próximo |
 | botão do meio | joga para o outro monitor |
 | ⇄ | próxima fonte da letra (botão direito: lista) |
-| clique num verso ou na linha do topo | vai para aquele ponto |
+| clique num verso | vai para ele |
+| clicar ou arrastar a linha do tempo | vai para aquele ponto |
 | roda | rola a letra |
 | botão direito | ajustes |
 
@@ -74,7 +78,7 @@ niri, COSMIC...) e pelo X11 no GNOME e nos ambientes X11.
 | Tecla / mouse | Ação |
 |---|---|
 | clique num verso | vai para ele |
-| clique na linha do topo | vai para aquele ponto |
+| clicar ou arrastar a linha do topo | vai para aquele ponto |
 | espaço, `n`, `p` | pausa, próxima, anterior |
 | ← → | 5 s para trás / frente |
 | roda, ↑ ↓ | rola a letra (volta sozinha em 4 s) |
@@ -93,7 +97,7 @@ nos outros terminais.
 Quase tudo está nos ajustes (botão ou tecla `c`), divididos em quatro assuntos
 (troque pelas setas, ou com `Tab` no terminal), e no arquivo comentado
 `~/.config/verso/config.toml`, que vale assim que é salvo: tela, posição,
-liquid glass, opacidade, fundo fosco, cantos, cor de fundo, letra, cor, atraso padrão, ordem
+tema, opacidade, fundo fosco, cantos, cor de fundo, letra, cor, atraso padrão, ordem
 das fontes de letra e players a ignorar.
 
 ### Idioma
@@ -101,9 +105,17 @@ das fontes de letra e players a ignorar.
 O verso segue o idioma do sistema e existe em português, inglês, espanhol, francês,
 alemão, italiano, japonês, coreano, chinês e russo. Para trocar: ajustes → *Idioma*.
 
+### Animar com a música
+
+Nos temas *Synthwave* e *Player clássico*, o verso escuta a saída de som do computador
+enquanto a música toca, para seguir a batida. Não usa o microfone, e nada é gravado nem
+enviado. No Linux precisa do PipeWire (`pw-record`) e não muda a taxa de amostragem do
+player. No Windows, player em modo exclusivo não pode ser ouvido, e a animação segue
+sozinha. Para desligar: *Animar com a música*, nos ajustes.
+
 ### Liquid glass
 
-Nos ajustes, *Liquid glass* dá à janela aparência de vidro e assume opacidade,
+Nos ajustes, o tema *Liquid glass* dá à janela aparência de vidro e assume opacidade,
 fundo fosco e cantos. Em qualquer sistema vem a borda que pega luz.
 
 No Windows (10 2004 ou mais novo) o fundo também é desfocado e se curva na borda,
@@ -151,6 +163,9 @@ Contas e endereços próprios ficam em `~/.config/lyricsmpris/config.toml`
 
 O motor de letras é o [LyricsMPRIS-Rust](https://github.com/BEST8OY/LyricsMPRIS-Rust),
 de BEST8OY (MIT), incluído em `crates/lyricsmpris`.
+
+Letras em `assets/fonts` (SIL Open Font License 1.1): Press Start 2P, de CodeMan38,
+VT323, de Peter Hull, e Patrick Hand, de Patrick Wagesreiter.
 
 Licença MIT; o efeito em `kwin/` é GPL-2.0-or-later. Projeto independente, sem
 vínculo com os players ou serviços de letras.

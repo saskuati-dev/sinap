@@ -3,6 +3,10 @@
 use image::RgbImage;
 
 pub type Rgb = [u8; 3];
+/// Verde dos monitores antigos, do tema de terminal.
+pub const PHOSPHOR: Rgb = [70, 255, 120];
+/// Destaque do tema Frutiger Aero.
+pub const LIME: Rgb = [222, 255, 110];
 pub const DEFAULT: Rgb = [156, 197, 161];
 const MIN_CONTRAST: f64 = 4.5;
 /// Claridade máxima de um fundo escolhido.

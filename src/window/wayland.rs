@@ -9,6 +9,7 @@ use super::Failure;
 use super::panel::{Button, Cursor, Geometry, Panel, Screen};
 use crate::core::app::App;
 use crate::core::lang::t;
+use crate::core::settings::Tema;
 use smithay_client_toolkit::compositor::{CompositorHandler, CompositorState, FrameCallbackData, Region};
 use smithay_client_toolkit::output::{OutputHandler, OutputState};
 use smithay_client_toolkit::reexports::protocols::wp::cursor_shape::v1::client::wp_cursor_shape_device_v1::{
@@ -297,7 +298,7 @@ impl Window {
             let region = Region::new(&self.compositor)?;
             if self.panel.full() {
                 // Fundo próprio, sem nada para desfocar.
-            } else if set.liquid_glass && self.lens {
+            } else if set.tema() == Tema::LiquidGlass && self.lens {
                 // Fora da janela o desfoque comum não faz nada; para o efeito
                 // `verso_vidro` é o sinal de agir, com o raio dos cantos.
                 let r = set.raio() as i32;
