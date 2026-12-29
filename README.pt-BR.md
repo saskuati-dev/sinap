@@ -7,7 +7,7 @@ Chrome... Feito em Rust.
 [English](README.md)
 
 <p align="center">
-<img src="docs/themes/liquid-glass.webp" alt="Liquid glass" width="32%">
+<img src="docs/themes/vinyl.webp" alt="Vinil" width="32%">
 <img src="docs/themes/frutiger-aero.webp" alt="Frutiger Aero" width="32%">
 <img src="docs/themes/synthwave.webp" alt="Synthwave" width="32%">
 </p>

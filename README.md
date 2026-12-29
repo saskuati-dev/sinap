@@ -7,7 +7,7 @@ Firefox, Chrome... Written in Rust.
 [Português](README.pt-BR.md)
 
 <p align="center">
-<img src="docs/themes/liquid-glass.webp" alt="Liquid glass" width="32%">
+<img src="docs/themes/vinyl.webp" alt="Vinyl" width="32%">
 <img src="docs/themes/frutiger-aero.webp" alt="Frutiger Aero" width="32%">
 <img src="docs/themes/synthwave.webp" alt="Synthwave" width="32%">
 </p>
