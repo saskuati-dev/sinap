@@ -8,4 +8,6 @@ Mudanças feitas aqui:
 - `Update` informa todas as versões de letra encontradas (`sources`), e
   `UiCommand::Show` escolhe uma. A escolha do usuário não é mais trocada por
   uma versão que chegue depois.
+- Uma letra que a própria fonte marcou como de outra música nunca aparece: antes, um
+  vídeo comum ganhava a letra do primeiro resultado da busca.
 - Leitura do player no Windows (`src/mpris/windows.rs`); D-Bus só no Linux.

@@ -226,7 +226,13 @@ async fn run_provider_task(
             }
         }
         Err(e) => Err(e),
-    };
+    }
+    .map(|mut cands| {
+        // Blind sources never say which song they found: one that ends right at the start of a
+        // long video is not its lyrics.
+        cands.retain(|c| !c.is_blind || !is_cut_off(&c.lyrics, &vq.track));
+        cands
+    });
     TaskResult {
         provider_id: provider.id(),
         penalty: vq.penalty,

@@ -1,6 +1,6 @@
 //! Morphe-style display gate, 800ms word-sync first-paint hold, and candidate priority queue.
 
-use crate::lyrics::providers::{FetchedCandidate, composite_score};
+use crate::lyrics::providers::{FetchedCandidate, SOFT_MIN, composite_score};
 use crate::lyrics::types::Lyrics;
 use std::collections::{BinaryHeap, HashSet};
 use std::time::Duration;
@@ -89,6 +89,10 @@ impl DisplayState {
     /// Returns `true` when the fast racing window may close immediately.
     pub fn accept(&mut self, cand: FetchedCandidate, variant_penalty: i32, stage12: bool) -> bool {
         if cand.lyrics.is_empty() {
+            return false;
+        }
+        // The provider compared the metadata and it is another song: nothing beats the wrong lyrics.
+        if !cand.is_blind && cand.match_score < SOFT_MIN {
             return false;
         }
         let rank = cand.lyrics.sync_rank();
@@ -247,6 +251,18 @@ mod tests {
         assert!(!permissive.accept(plain, 0, true));
         let promoted = permissive.promote_endgame().expect("plain should promote");
         assert_eq!(promoted.provider_name, "Genius");
+    }
+
+    #[test]
+    fn test_unmatched_result_is_never_shown() {
+        let mut state = DisplayState::new(true, false, false);
+        let other_song = FetchedCandidate {
+            lyrics: make_lyrics("SimpMusic", 2, "Another song"),
+            match_score: 1,
+            is_blind: false,
+        };
+        assert!(!state.accept(other_song, 0, true));
+        assert!(state.promote_endgame().is_none());
     }
 
     #[test]
